@@ -1,3 +1,4 @@
+import { withPendingMutation } from "./pwa-update";
 import { parseCommercialIssue, type CommercialIssue } from "./commercial-errors";
 // Public API base is supplied at build time. Never fall back to production.
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL?.trim() || "").replace(/\/+$/, "");
@@ -106,7 +107,10 @@ async function refresh(observed: number) {
   }
   return refreshFlight;
 }
-export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
+export function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  return withPendingMutation(init.method, () => performApiFetch(path, init));
+}
+async function performApiFetch(path: string, init: RequestInit): Promise<Response> {
   if (!path.startsWith("/") || path.startsWith("//")) throw new Error("Invalid API path");
   syncChannel();
   const observed = generation;

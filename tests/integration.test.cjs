@@ -20,7 +20,7 @@ function client(handler, extras = {}) {
   const calls = []; const events = [];
   const api = load('lib/api.ts', {}, {
     fetch: async (url, init) => { calls.push({ path: new URL(url).pathname, ...init }); return handler(new URL(url).pathname, init); },
-    navigator: { locks: { request: async (_name, fn) => fn() } },
+    navigator: { locks: { request: async (_name, options, work) => (work || options)() } },
     window: { dispatchEvent: event => events.push(event.type) }, Event, CustomEvent: class extends Event { constructor(type, init) { super(type); this.detail = init.detail; } },
     ...extras,
   });
@@ -156,7 +156,7 @@ test('login form loads me, navigates, clears password and handles invalid creden
 });
 test('two independent tabs serialize rotation through the shared lock', async () => {
   let tail = Promise.resolve(); let rotations = 0; let valid = false;
-  const navigator = { locks: { request(_name, fn) { const next = tail.then(fn); tail = next.catch(() => {}); return next; } } };
+  const navigator = { locks: { request(name, options, work) { const fn = work || options; if (name === "kalend-pwa-write") return fn({}); const next = tail.then(fn); tail = next.catch(() => {}); return next; } } };
   const handler = async path => {
     if (path === '/auth/refresh') { rotations++; await new Promise(resolve => setTimeout(resolve, 5)); valid = true; return response(200); }
     return response(valid ? 200 : 401);

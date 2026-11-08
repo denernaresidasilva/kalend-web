@@ -138,7 +138,9 @@ function lockedEmailClients() {
   const queues = new Map(); const calls = []; const events = [];
   let identity = { selectedCompanyId: 'a', user: { id: 'user' } };
   let pause;
-  const locks = { request(name, work) {
+  const locks = { request(name, options, callback) {
+    const work = callback || options;
+    if (name === "kalend-pwa-write") return work({});
     const previous = queues.get(name) ?? Promise.resolve();
     const next = previous.catch(() => {}).then(work); queues.set(name, next); return next;
   } };

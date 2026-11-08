@@ -242,7 +242,7 @@ test('communication HTTP and network errors reuse sanitized API messages without
   for (const status of [401, 403, 404, 409, 422, 429, 500, 503, 0]) {
     const client = load('lib/api.ts', {}, {
       fetch: async () => { if (!status) throw new Error('private-token'); return new Response(JSON.stringify({ message: 'private-token' }), { status }); },
-      navigator: { locks: { request: async (_name, fn) => fn() } },
+      navigator: { locks: { request: async (_name, options, work) => (work || options)() } },
     });
     await assert.rejects(client.api('/communication/providers'), error => error.status === status && !error.message.includes('private-token'));
   }

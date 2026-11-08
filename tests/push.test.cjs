@@ -221,11 +221,15 @@ test('malformed public key is rejected before asking browser permission', async 
 });
 test('session-ended cleanup used by logout and logout-all closes notifications and unsubscribes locally', async () => {
   const listeners = {}, effects = []; let closed = 0, unsubscribed = 0;
+  const dom = new (require("jsdom").JSDOM)("<form></form>");
+  const updateGuard = require("./helpers/load-ts.cjs")({}, { Element: dom.window.Element })("lib/pwa-update.ts");
   const { PwaProvider } = load('components/pwa-provider.tsx', {
-    react: { useState: initial => [initial, () => {}], useEffect: fn => effects.push(fn) },
+    react: { useState: initial => [initial, () => {}], useRef: current => ({current}), useEffect: fn => effects.push(fn) },
+    "@/lib/pwa-update": updateGuard,
     '@/lib/push/install': { watchInstall: () => () => {} },
     '@/lib/push/lifecycle': { clearLocalPush: async () => { closed++; unsubscribed++; } },
   }, {
+    document: dom.window.document,
     window: { isSecureContext: false, addEventListener: (name, fn) => listeners[name] = fn, removeEventListener: name => delete listeners[name] },
     navigator: { serviceWorker: { getRegistration: async () => ({ getNotifications: async () => [{ close: () => closed++ }], pushManager: { getSubscription: async () => ({ unsubscribe: async () => { unsubscribed++; return true; } }) } }) } },
   });
@@ -234,7 +238,7 @@ test('session-ended cleanup used by logout and logout-all closes notifications a
     assert.ok(operation); listeners['kalend:session-ended'](); await new Promise(r => setTimeout(r, 0));
   }
   assert.equal(closed, 2); assert.equal(unsubscribed, 2);
-  cleanup(); assert.equal(listeners['kalend:session-ended'], undefined);
+  cleanup(); assert.equal(listeners['kalend:session-ended'], undefined); dom.window.close();
 });
 
 test('operational push links allow exact temporary confirmation and waitlist paths while blocking injected queries',async()=>{
