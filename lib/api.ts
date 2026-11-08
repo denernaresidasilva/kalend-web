@@ -3,6 +3,8 @@ import { parseCommercialIssue, type CommercialIssue } from "./commercial-errors"
 // Public API base is supplied at build time. Never fall back to production.
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL?.trim() || "").replace(/\/+$/, "");
 const communicationMessages: Record<string, string> = {
+  UNIT_CONTEXT_CHANGED: "A unidade selecionada mudou. Atualize a página antes de continuar.",
+  UNIT_ACCESS_REQUIRED: "Selecione uma unidade autorizada para continuar.",
   NO_ACTIVE_COMPANY: "Esta conta não possui uma empresa vinculada.",
   GLOBAL_PROVIDER_DISABLED: "O uso do WhatsApp para comunicação está desabilitado. Habilite o envio antes do teste.",
   CONNECTION_NOT_OPEN: "WhatsApp não conectado ou sessão fechada. Reconecte antes de enviar.",
@@ -130,7 +132,7 @@ async function performApiFetch(path: string, init: RequestInit): Promise<Respons
     if (issue && typeof window !== "undefined") window.dispatchEvent(new CustomEvent("kalend:commercial-issue", { detail: issue }));
     const candidateCode = body?.errorCode ?? body?.code ?? body?.message?.code ?? body?.message;
     const errorCode = typeof candidateCode === "string" && /^[A-Z_]{1,80}$/.test(candidateCode) ? candidateCode : undefined;
-    if (response.status === 403 && errorCode === "TENANT_ACCESS_REQUIRED") tenantChanged();
+    if ((response.status === 403 && ["TENANT_ACCESS_REQUIRED", "UNIT_ACCESS_REQUIRED"].includes(errorCode ?? "")) || errorCode === "UNIT_CONTEXT_CHANGED") tenantChanged();
     if (response.status === 403 && errorCode === "NO_ACTIVE_COMPANY") {
       endSession();
       if (path !== "/auth/login") redirectToLogin("?reason=no-active-company");
@@ -156,11 +158,23 @@ export async function withTenantLock<T>(work: () => Promise<T>): Promise<T> {
   if (typeof navigator === "undefined" || !navigator.locks) throw new Error("Use um navegador compatível com sessões seguras para gerenciar a assinatura.");
   return navigator.locks.request("kalend-tenant-context", work);
 }
-export async function tenantApi<T>(companyId: string, path: string, init?: RequestInit, expectedUserId?: string): Promise<T> {
+export async function tenantApi<T>(companyId: string, path: string, init?: RequestInit, expectedUserId?: string, expectedUnitId: string | null = null): Promise<T> {
   return withTenantLock(async () => {
-    const tenant = await api<{ selectedCompanyId: string | null; user: { id: string } }>("/auth/me");
+    const tenant = await api<{ selectedCompanyId: string | null; selectedUnitId?: string | null; user: { id: string } }>("/auth/me");
     if (!companyId || (expectedUserId !== undefined && tenant.user.id !== expectedUserId)) { tenantChanged(); throw new Error("A sessão mudou. Atualize a página antes de continuar."); }
     if (tenant.selectedCompanyId !== companyId) { tenantChanged(); throw new Error("A empresa selecionada mudou em outra aba. Atualize a página."); }
-    return api<T>(path, init);
+    // A caller captures its unit when rendering. Legacy callers remain bound to main.
+    // The server independently compares this expectation with the live session.
+    const operational = /^\/(operations|booking|business-intelligence|campaigns|resources|reviews|intake|assistant)(?:\/|$)/.test(path);
+    if (!operational) return api<T>(path, init);
+    if ((tenant.selectedUnitId ?? null) !== expectedUnitId) { tenantChanged(); throw new ApiError(409, undefined, "UNIT_CONTEXT_CHANGED"); }
+    const headers: Record<string, string> = {};
+    const add = (value: string, key: string) => { if (key.toLowerCase() !== "x-kalend-unit") headers[key] = value; };
+    const source = init?.headers;
+    if (Array.isArray(source)) source.forEach(([key, value]) => add(value, key));
+    else if (source && typeof (source as Headers).forEach === "function") (source as Headers).forEach(add);
+    else if (source) Object.entries(source).forEach(([key, value]) => add(value, key));
+    headers["X-Kalend-Unit"] = expectedUnitId ?? "main";
+    return api<T>(path, { ...init, headers });
   });
 }

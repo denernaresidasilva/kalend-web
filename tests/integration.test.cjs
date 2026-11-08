@@ -528,3 +528,23 @@ test('hosted gateway forms show only provider-specific server credentials and we
   const asaasToken = input(asaasTree, 'password').find(field => field.props.maxLength === 255);
   assert.equal(asaasToken.props.minLength, 32); assert.equal(asaasToken.props.required, true); assert.equal(asaasToken.props.pattern, "\\S+");
 });
+
+
+test('operational requests bind to the rendered unit, preserve headers and block stale forms before sending', async () => {
+ let selectedUnitId=null;
+ const {api,calls}=client(path=>response(200,path==='/auth/me'?{selectedCompanyId:'company',selectedUnitId,user:{id:'user'}}:{ok:true}));
+ await api.tenantApi('company','/operations/board',undefined,'user');
+ assert.equal(calls.at(-1).headers['X-Kalend-Unit'],'main');
+ selectedUnitId='branch';
+ const count=calls.filter(c=>c.path==='/operations/board').length;
+ await assert.rejects(api.tenantApi('company','/operations/board',undefined,'user'),e=>e.errorCode==='UNIT_CONTEXT_CHANGED');
+ assert.equal(calls.filter(c=>c.path==='/operations/board').length,count);
+ for(const headers of [{'Content-Type':'application/json','x-kalend-unit':'forged'},[['Content-Type','application/json'],['X-Kalend-Unit','forged']],new Headers({'Content-Type':'application/json','X-Kalend-Unit':'forged'})]){
+  await api.tenantApi('company','/operations/sales',{method:'POST',headers},'user','branch');
+  assert.equal(calls.at(-1).headers['X-Kalend-Unit'],'branch');
+  assert.equal(Object.keys(calls.at(-1).headers).filter(k=>k.toLowerCase()==='x-kalend-unit').length,1);
+  assert.equal(Object.entries(calls.at(-1).headers).find(([k])=>k.toLowerCase()==='content-type')[1],'application/json');
+ }
+ await api.tenantApi('company','/billing/regularization',undefined,'user');
+ assert.equal(calls.at(-1).headers,undefined);
+});

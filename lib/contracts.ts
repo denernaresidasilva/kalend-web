@@ -3,6 +3,7 @@ export type AuthMe = {
   systemRole: "SUPER_ADMIN" | "USER";
   memberships: Array<{ id: string; restrictedCapabilities?: string[]; role: "OWNER" | "ADMIN" | "RECEPTIONIST" | "PROFESSIONAL" | "CLIENT" | "ACCOUNTANT"; company: { id: string; name: string; slug: string; timezone?: string; status: "TRIAL" | "ACTIVE" | "SUSPENDED" | "CANCELED"; isActive: boolean } }>;
   selectedCompanyId: string | null;
+  selectedUnitId?: string | null;
   session: { expiresAt: string; refreshExpiresAt: string };
 };
 export type Gateway = {
