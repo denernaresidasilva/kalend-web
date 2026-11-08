@@ -1,5 +1,6 @@
 /** Codes correspond to enforced API entitlements; display names never determine authorization. */
 export const OPERATIONAL_FEATURES = [
+ {code:"advanced_intake",name:"Anamnese e formulários privados"},
  {code:"booking_widget",name:"Widget de agendamento"},
  {code:"advanced_campaigns",name:"Campanhas com atribuição"},
  {code:"business_intelligence",name:"Inteligência do negócio"},
