@@ -22,8 +22,11 @@ import { api, ApiError, jsonBody, sessionStarted } from "@/lib/api";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { reload } = useAuth();
-  const [selection, setSelection] = useState<AuthMe | null>(null);
+  const { profile, reload } = useAuth();
+  const [submittedSelection, setSelection] = useState<AuthMe | null>(null);
+  // Recover company selection from the authenticated identity after navigation
+  // or remount; a successful login must not require another password submission.
+  const selection = profile && profile.systemRole !== "SUPER_ADMIN" && linkedCompanies(profile).length > 1 ? profile : submittedSelection;
   const [error, setError] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);

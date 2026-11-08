@@ -10,7 +10,7 @@ export function CompanySelector({ profile, busy, select, allowSingle = false }: 
   if (companies.length === 0 || (companies.length === 1 && !allowSingle)) return null;
   return <section className="commercial-panel commercial-form" aria-label="Selecionar empresa">
     <h2>Selecionar empresa</h2>
-    <label>Empresa<select disabled={busy} value={companyId} onChange={event => setCompanyId(event.target.value)}>
+    <label>Empresa<select aria-label="Empresa" disabled={busy} value={companyId} onChange={event => setCompanyId(event.target.value)}>
       <option value="">Escolha uma empresa</option>
       {companies.map(row => <option key={row.company.id} value={row.company.id}>{row.company.name} · {row.role}</option>)}
     </select></label>

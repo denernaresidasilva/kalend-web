@@ -51,7 +51,7 @@ function syncChannel() {
   return channel;
 }
 function redirectToLogin(search = "") {
-  if (typeof window !== "undefined" && !["/", "/planos", "/lp", "/termos", "/privacidade", "/ativar-cliente", "/confirmar-agendamento", "/recuperar-senha"].includes(window.location.pathname) && !window.location.pathname.startsWith("/agendar/") && !window.location.pathname.startsWith("/avaliacoes/")) {
+  if (typeof window !== "undefined" && !["/", "/planos", "/lp", "/termos", "/privacidade", "/ativar-cliente", "/confirmar-agendamento", "/recuperar-senha", "/convite-equipe"].includes(window.location.pathname) && !window.location.pathname.startsWith("/agendar/") && !window.location.pathname.startsWith("/avaliacoes/")) {
     window.location.replace(`/${search}`);
   }
 }

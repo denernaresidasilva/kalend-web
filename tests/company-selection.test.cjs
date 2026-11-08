@@ -194,3 +194,18 @@ test('Super Admin with memberships must select before redirecting to its existin
   const selector = nodes(h.render('default'), node => typeof node.type === 'function' && node.type.name === 'CompanySelector')[0];
   await selector.props.select('company-1'); assert.deepEqual(redirects, ['/super-admin']);
 });
+
+test('login recognizes an already authenticated multiple-company session without another password submission', () => {
+  const f = fixture(2);
+  const h = harness('app/page.tsx', {
+    '@/lib/company-selection': f.helper,
+    '@/lib/api': { ...f.transport, sessionStarted() {}, ApiError: class extends Error {} },
+    '@/components/auth-provider': { useAuth: () => ({ profile: f.me(), reload: async () => f.me() }) },
+  });
+  const tree = h.render('default');
+  assert.equal(nodes(tree, node => node.type === 'form').length, 0);
+  const selectors = nodes(tree, node => typeof node.type === 'function' && node.type.name === 'CompanySelector');
+  assert.equal(selectors.length, 1);
+  assert.equal(selectors[0].props.profile.user.id, f.me().user.id);
+  assert.equal(f.calls.length, 0);
+});
