@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { API_URL, tenantApi } from "@/lib/api";
 
-export function useBookingEvents(companyId: string, userId: string, onChange: () => void) {
+export function useBookingEvents(companyId: string, userId: string, onChange: () => void,unitId:string|null=null) {
   const [connected, setConnected] = useState(false);
   useEffect(() => {
     if (!companyId || !userId || !API_URL || typeof EventSource === "undefined") return;
@@ -12,9 +12,10 @@ export function useBookingEvents(companyId: string, userId: string, onChange: ()
     async function connect() {
       try {
         // Refresh expiring cookies and verify tenant/user before opening a stream.
-        await tenantApi(companyId, "/auth/me", undefined, userId);
+        const identity=await tenantApi<{selectedUnitId?:string|null}>(companyId, "/auth/me", undefined, userId);
+        if((identity.selectedUnitId??null)!==unitId)throw new Error("A unidade selecionada mudou.");
         if (!live) return;
-        source = new EventSource(`${API_URL}/booking/events`, { withCredentials: true });
+        source = new EventSource(`${API_URL}/booking/events${unitId?"?unit="+encodeURIComponent(unitId):""}`, { withCredentials: true });
         source.onopen = () => { if (live) setConnected(true); };
         source.addEventListener("booking-change", () => { if (live) onChange(); });
         source.onerror = () => { source?.close(); if (live) { setConnected(false); retry = setTimeout(() => void connect(), 5000); } };
@@ -22,6 +23,6 @@ export function useBookingEvents(companyId: string, userId: string, onChange: ()
     }
     void connect();
     return () => { live = false; source?.close(); clearTimeout(retry); };
-  }, [companyId, userId, onChange]);
+  }, [companyId, userId, onChange,unitId]);
   return connected;
 }
