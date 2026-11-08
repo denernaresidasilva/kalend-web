@@ -45,3 +45,7 @@ next-env.d.ts
 /homologacao/.auth/
 /homologacao/evidencias/
 /homologacao/ultima-execucao.json
+
+# Local activation pointers and private restore attestation; never publish these.
+/.release-*
+/.dev-backup-verified.json
