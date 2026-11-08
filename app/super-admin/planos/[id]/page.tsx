@@ -1,4 +1,6 @@
 "use client";
+import {PlanModulePicker} from "@/components/plans/module-picker";
+import {OPERATIONAL_FEATURES} from "@/lib/operational-features";
 
 import { moneyToCents } from "@/lib/plan-values";
 import { apiFetch } from "@/lib/api";
@@ -208,7 +210,7 @@ export default function EditPlanPage() {
 
     if (!featureName) return;
 
-    const featureCode = generateCode(featureName);
+    const featureCode = OPERATIONAL_FEATURES.find(f=>generateCode(f.name)===generateCode(featureName)||f.code===featureName)?.code ?? generateCode(featureName);
 
     if (
       features.some(
@@ -720,6 +722,7 @@ export default function EditPlanPage() {
                 </div>
               </div>
 
+              <PlanModulePicker selectedCodes={features.map(f=>f.code)} onAdd={feature=>setFeatures(current=>current.some(f=>f.code===feature.code)?current:[...current,feature])}/>
               <div className="plan-features-editor">
                 {features.map((feature, index) => (
                   <div

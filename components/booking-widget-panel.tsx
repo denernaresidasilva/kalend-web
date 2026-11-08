@@ -1,0 +1,21 @@
+"use client";
+import {useEffect,useState} from "react";
+import Image from "next/image";
+import Link from "next/link";
+import {useAuth} from "./auth-provider";
+import {tenantApi,jsonBody} from "@/lib/api";
+type Settings={enabled:boolean;label:string;color:string;position:string};
+type Data={entitled:boolean;settings:Settings;bookingUrl:string;scriptUrl:string;qrUrl:string};
+export function BookingWidgetPanel(){
+ const {profile,loading}=useAuth(),member=profile?.memberships.find(m=>m.company.id===profile.selectedCompanyId);
+ if(loading)return <p role="status">Verificando acesso…</p>;
+ if(!profile||!member||!["OWNER","ADMIN"].includes(member.role))return <p>Acesso não autorizado à configuração do widget.</p>;
+ return <WidgetContent key={member.company.id} companyId={member.company.id} userId={profile.user.id}/>;
+}
+function WidgetContent({companyId,userId}:{companyId:string;userId:string}){
+ const [data,setData]=useState<Data|null>(null),[error,setError]=useState(""),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
+ useEffect(()=>{let live=true;void tenantApi<Data>(companyId,"/booking-widget",undefined,userId).then(d=>{if(live)setData(d);}).catch(e=>{if(live)setError(e.message);});return()=>{live=false;};},[companyId,userId]);
+ async function save(form:HTMLFormElement){if(!data||busy)return;setBusy(true);setError("");setNotice("");try{const d=new FormData(form),settings=await tenantApi<Settings>(companyId,"/booking-widget",{method:"POST",...jsonBody({enabled:d.get("enabled")==="on",label:d.get("label"),color:d.get("color"),position:d.get("position")})},userId);setData({...data,settings});setNotice("Widget atualizado.");}catch(e){setError(e instanceof Error?e.message:"Não foi possível atualizar o widget.");}finally{setBusy(false);}}
+ const snippet=data?`<script src="${data.scriptUrl}" defer></script>`:"";
+ return <main className="k-ops-page"><Link href="/conta/configuracoes">← Configurações</Link><h1>Widget de agendamento</h1><p>Adicione um botão ao seu site. Ao clicar, o cliente abre sua agenda pública em uma nova aba, com as mesmas regras de horários e identificação.</p>{error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}{!data&&!error&&<p role="status">Carregando configuração…</p>}{data&&<>{!data.entitled&&<p>Este recurso não está incluído no plano atual. Consulte os planos disponíveis.</p>}<form className="k-ops-form" key={JSON.stringify(data.settings)} onSubmit={e=>{e.preventDefault();void save(e.currentTarget);}}><fieldset disabled={busy||!data.entitled}><legend>Botão público</legend><div className="k-ops-days"><label><input type="checkbox" name="enabled" defaultChecked={data.settings.enabled}/>Ativar botão incorporável e QR Code</label></div><label>Texto do botão<input name="label" maxLength={60} defaultValue={data.settings.label} required/></label><label>Cor da borda<input name="color" type="color" defaultValue={data.settings.color}/></label><label>Posição<select aria-label="Posição" name="position" defaultValue={data.settings.position}><option value="RIGHT">Inferior direita</option><option value="LEFT">Inferior esquerda</option></select></label></fieldset><button className="k-button-primary" disabled={busy||!data.entitled}>Salvar widget</button></form><section className="k-card"><h2>Link direto</h2><a href={data.bookingUrl} target="_blank" rel="noopener noreferrer">Abrir agenda pública</a><label>Endereço para compartilhar<input readOnly value={data.bookingUrl} onFocus={e=>e.currentTarget.select()}/></label></section>{data.entitled&&data.settings.enabled&&<section className="k-card"><h2>Incorporar no site</h2><p>Adicione este código ao site onde deseja mostrar o botão. O widget não acessa o login, os contatos ou os dados dos visitantes do site.</p><label>Código de incorporação<textarea readOnly value={snippet} rows={3} onFocus={e=>e.currentTarget.select()}/></label><button onClick={()=>void navigator.clipboard.writeText(snippet).then(()=>setNotice("Código copiado.")).catch(()=>setError("Selecione o código e copie manualmente."))}>Copiar código</button><h2>QR Code da agenda</h2><Image src={data.qrUrl} alt="QR Code para abrir a agenda pública" width={256} height={256} unoptimized/><a href={data.qrUrl} target="_blank" rel="noopener noreferrer">Abrir QR Code para salvar</a></section>}</>}</main>;
+}

@@ -1,14 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { companyDate } from "@/lib/company-time";
 import { tenantApi } from "@/lib/api";
 import { Card } from "@/components/ui/card";
 import { Alert } from "@/components/ui/alert";
 
-type Agenda = { timezone: string; items: Array<{ id: string; serviceName: string; startsAt: string; endsAt: string; professional: { id: string; displayName: string }; request: { id: string; customer: { name: string } } }> };
+type Agenda = { date?: string; timezone: string; items: Array<{ id: string; serviceName: string; startsAt: string; endsAt: string; professional: { id: string; displayName: string }; request: { id: string; customer: { name: string } } }> };
 
 export function TenantAgenda({ companyId, userId, revision }: { companyId: string; userId: string; revision: number }) {
-  const [date, setDate] = useState(() => new Intl.DateTimeFormat("en-CA").format(new Date()));
+  const [date, setDate] = useState("");
   const [agenda, setAgenda] = useState<Agenda | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -17,7 +18,7 @@ export function TenantAgenda({ companyId, userId, revision }: { companyId: strin
     async function refresh() {
       try {
         const value = await tenantApi<Agenda>(companyId, `/booking/agenda?${new URLSearchParams({ date })}`, undefined, userId);
-        if (live) { setAgenda(value); setError(""); }
+        if (live) { setAgenda(value); if (!date) setDate(value.date ?? companyDate(value.timezone)); setError(""); }
       } catch (cause) { if (live) setError(cause instanceof Error ? cause.message : "Não foi possível consultar a agenda."); }
       finally { if (live) setLoading(false); }
     }

@@ -105,14 +105,14 @@ test('company grants, expired and revoked subscriptions affect active state', ()
   for (const row of [{ active: false }, { active: true, revokedAt: 'now' }, { active: true, expiresAt: '2000-01-01' }, { active: true, authorizations: [{ active: false, revokedAt: null }] }]) assert.equal(client.activeDevice(row), false);
 });
 function worker(options = {}) {
-  const handlers = {}; const shown = []; const opened = []; let windows = []; let claims = 0; let skips = 0;
+  const cached = []; const handlers = {}; const shown = []; const opened = []; let windows = []; let claims = 0; let skips = 0;
   const self = { location: { origin: 'https://dev.kalend.tech' }, addEventListener: (name, fn) => handlers[name] = fn, registration: { showNotification: async (...args) => { if (options.rejectActions && args[1].actions) throw Error('Actions unsupported'); shown.push(args); } }, skipWaiting: () => skips++, clients: { claim: async () => claims++, matchAll: async () => windows, openWindow: async url => opened.push(url) } };
-  vm.runInNewContext(fs.readFileSync('public/sw.js', 'utf8'), { self, URL, Notification: { maxActions: options.maxActions ?? 0, prototype: {} } });
-  async function emit(name, extras = {}) { let work; handlers[name]({ waitUntil: promise => work = promise, ...extras }); await work; }
-  return { emit, handlers, shown, opened, setWindows: value => windows = value, stats: () => ({ claims, skips }) };
+  vm.runInNewContext(fs.readFileSync('public/sw.js', 'utf8'), { self, URL, caches: { open: async () => ({ addAll: async urls => cached.push(...urls) }), keys: async () => [], delete: async () => true, match: async url => url === '/offline.html' ? { offline: true } : undefined }, fetch: options.fetch ?? (async () => ({ online: true })), Notification: { maxActions: options.maxActions ?? 0, prototype: {} } });
+  async function emit(name, extras = {}) { let work; handlers[name]({ waitUntil: promise => work = promise, respondWith: promise => work = promise, ...extras }); return await work; }
+  return { emit, handlers, shown, opened, cached, setWindows: value => windows = value, stats: () => ({ claims, skips }) };
 }
-test('worker installs/activates; caches no page/API; update requires same-origin client', async () => {
-  const w = worker(); await w.emit('install'); await w.emit('activate'); assert.equal(w.stats().claims, 1); assert.equal(w.handlers.fetch, undefined);
+test('worker caches only a public offline explanation; update still requires same-origin client', async () => {
+  const w = worker(); await w.emit('install'); await w.emit('activate'); assert.equal(w.stats().claims, 1); assert.equal(typeof w.handlers.fetch, 'function'); assert.deepEqual(w.cached, ['/offline.html','/icons/kalend-192.png']);
   await w.emit('message', { data: { type: 'KALEND_UPDATE' }, source: { url: 'https://evil.test/' } }); assert.equal(w.stats().skips, 0);
   await w.emit('message', { data: { type: 'KALEND_UPDATE' }, source: { url: 'https://dev.kalend.tech/conta' } }); assert.equal(w.stats().skips, 1);
 });
@@ -148,9 +148,11 @@ test('manifest and PNG icons preserve existing identity and correct dimensions',
   const manifest = load('app/manifest.ts').default(); assert.equal(manifest.scope, '/'); assert.equal(manifest.start_url, '/conta'); assert.equal(manifest.display, 'standalone'); assert.equal(manifest.name, 'Kalend');
   for (const size of [180,192,512]) { const png = fs.readFileSync(`public/icons/kalend-${size}.png`); assert.equal(png.readUInt32BE(16), size); assert.equal(png.readUInt32BE(20), size); }
 });
-test('Push sources contain no credentials, logs or second HTTP transport', () => {
+test('Push sources expose no secrets or second API transport; worker has only a navigation fallback', () => {
   for (const file of ['lib/push/client.ts', 'lib/push/install.ts', 'public/sw.js', 'components/push-settings.tsx', 'components/pwa-provider.tsx']) {
-    const source = fs.readFileSync(file, 'utf8'); assert.doesNotMatch(source, /console\.|privateKey|PRIVATE_KEY|accessToken|refreshToken|document\.cookie|fetch\(/);
+    const source = fs.readFileSync(file, 'utf8'); assert.doesNotMatch(source, /console\.|privateKey|PRIVATE_KEY|accessToken|refreshToken|document\.cookie/);
+    if (file !== 'public/sw.js') assert.doesNotMatch(source, /fetch\(/);
+    else { assert.doesNotMatch(source, /cache\.put\(/); assert.match(source, /request\.method !== 'GET'/); assert.match(source, /request\.mode !== 'navigate'/); }
   }
 });
 
@@ -240,4 +242,16 @@ test('operational push links allow exact temporary confirmation and waitlist pat
   const w=worker();await w.emit('notificationclick',{notification:{close(){},data:{url:path}}});assert.equal(w.opened[0],'https://dev.kalend.tech'+path);
   const blocked=worker();await blocked.emit('notificationclick',{notification:{close(){},data:{url:path+'&redirect=https://evil.test'}}});assert.equal(blocked.opened[0],'https://dev.kalend.tech/conta');
  }
+});
+
+test('offline navigation falls back without caching authenticated HTML, API or mutations', async () => {
+ const w = worker({fetch: async () => { throw Error('offline'); }});
+ const result = await w.emit('fetch',{request:{url:'https://dev.kalend.tech/painel/proprietario',method:'GET',mode:'navigate'}});
+ assert.equal(result.offline,true);
+ for(const request of [
+  {url:'https://dev.kalend.tech/api/auth/me',method:'GET',mode:'navigate'},
+  {url:'https://dev.kalend.tech/operations/sales',method:'POST',mode:'cors'},
+  {url:'https://other.invalid/',method:'GET',mode:'navigate'},
+ ]) assert.equal(await w.emit('fetch',{request}),undefined);
+ assert.deepEqual(w.cached,[]);
 });

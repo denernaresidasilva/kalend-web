@@ -25,7 +25,7 @@ async function waitURL(url){for(let i=0;i<100;i++){try{const r=await fetch(url);
  const plan={id:'plan-fixture',name:'Plano fixture',code:'fixture',description:'Plano publicado pelo servidor fixture',monthlyPriceCents:9900,yearlyPriceCents:99000,trialEnabled:true,trialDays:7,isActive:true,isPublic:true,isFeatured:false,displayOrder:1,badge:null,maxProfessionals:2,maxClients:100,maxUnits:1,maxMessages:1000,features:[]};
  window.fetch=async(input,init={})=>{
  const u=new URL(typeof input==='string'?input:input.url,location.href);if(u.hostname!=='api.kalend.invalid')return realFetch(input,init);
- window.__requests.push({path:u.pathname,method:init.method||'GET'});let data={};const path=u.pathname;
+ window.__requests.push({path:u.pathname,method:init.method||'GET'});let data={},status=200;const path=u.pathname;
  if(path==='/auth/login'){window.__authenticated=true;data={authenticated:true};}
  else if(path==='/auth/me'){if(!window.__authenticated)return new Response('{}',{status:401});data=profile;}
  else if(path==='/auth/refresh')return new Response('{}',{status:401});
@@ -39,12 +39,12 @@ async function waitURL(url){for(let i=0;i<100;i++){try{const r=await fetch(url);
  }else if(path==='/plans/public')data=[plan];
  else if(path==='/communication/push/public-config')data={available:false,publicKey:null,environment:null};
  else if(path.includes('notifications'))data=path.includes('unread')?{count:0}:{items:[],unreadCount:0};
- else data=[];
- return new Response(JSON.stringify(data),{status:200,headers:{'content-type':'application/json'}});
+ else {status=404;data={message:'Endpoint fora do escopo desta fixture de bloqueio comercial.'};}
+ return new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json'}});
  };`;
  await call('Page.addScriptToEvaluateOnNewDocument',{source:fixture});
  async function until(expression,label){for(let i=0;i<80;i++){if(await evalJS(expression))return;await sleep(100);}throw Error(label+': '+await evalJS('document.body.innerText'));}
- async function nav(offset,path='/painel/proprietario',extra=''){await call('Page.navigate',{url:'http://127.0.0.1:3121'+path+'?offset='+offset+extra});await until("window.__requests?.some(r=>r.path==='/billing/regularization') || "+JSON.stringify(extra.includes('admin')), 'commercial response');await sleep(150);}
+ async function nav(offset,path='/conta',extra=''){await call('Page.navigate',{url:'http://127.0.0.1:3121'+path+'?offset='+offset+extra});await until("window.__requests?.some(r=>r.path==='/billing/regularization') || "+JSON.stringify(extra.includes('admin')), 'commercial response');await sleep(150);}
  const modal="document.querySelector('.k-trial-expired-modal')";
  for(const offset of [-300000,-1000,0,1000,3600000]){
   await nav(offset);await until(offset>=0?`!!${modal}?.open`:`!${modal} && !!document.querySelector('.k-admin-shell')`,'deadline '+offset);
@@ -69,7 +69,8 @@ async function waitURL(url){for(let i=0;i<100;i++){try{const r=await fetch(url);
  await evalJS(`(()=>{const s=${modal}.querySelector('select');s.value='company-b';s.dispatchEvent(new Event('change',{bubbles:true}));})()`);await sleep(100);await evalJS(`[...${modal}.querySelectorAll('button')].find(b=>b.textContent==='Continuar').click()`);await until(`!${modal}`,'other tenant');checks.push({scenario:'expired A does not block paid B',passed:true});
  await nav(1000,'/super-admin/configuracoes','&admin=1');await sleep(300);assert.equal(await evalJS(`!!${modal}`),false);checks.push({scenario:'Super Admin not blocked',passed:true});
  await call('Page.navigate',{url:'http://127.0.0.1:3121/?offset=1000&login=1'});await until("!!document.querySelector('form input[name=email]')",'login form');
- await evalJS("document.querySelector('input[name=email]').value='owner@example.invalid';document.querySelector('input[name=password]').value='fixture-password';document.querySelector('form').requestSubmit()");await until(`!!${modal}?.open && location.pathname === '/painel/proprietario'`,'modal after login');checks.push({scenario:'login and tenant selection show expired modal immediately',passed:true});
- await evalJS(`[...${modal}.querySelectorAll('button')].find(b=>b.textContent==='Sair').click()`);await until("!document.querySelector('.k-trial-expired-modal') && !!document.querySelector('form input[name=email]')",'logout recovery');checks.push({scenario:'expired owner can logout',passed:true});
+ await evalJS("document.querySelector('input[name=email]').value='owner@example.invalid';document.querySelector('input[name=password]').value='fixture-password';document.querySelector('form').requestSubmit()");await until("!!document.querySelector('.k-owner-recovery') && location.pathname === '/painel/proprietario'",'owner recovery after login');checks.push({scenario:'login and tenant selection show owner recovery immediately',passed:true});
+ await evalJS("[...document.querySelectorAll('.k-owner-recovery button')].find(b=>b.textContent==='Minha conta').click()");await until(`!!${modal}?.open`,'owner account recovery');
+ await evalJS(`[...${modal}.querySelectorAll('button')].find(b=>b.textContent==='Sair deste dispositivo').click()`);await until("!document.querySelector('.k-trial-expired-modal') && !!document.querySelector('form input[name=email]')",'logout recovery');checks.push({scenario:'expired owner can logout',passed:true});
  assert.deepEqual(errors,[]);fs.writeFileSync('/tmp/kalend-block1-browser-results.json',JSON.stringify({fixtureOnly:true,checks,errors},null,2));console.log(JSON.stringify({checks:checks.length,errors,provider:'MOCK'},null,2));
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>{ws?.close();server.kill();chrome.kill();});

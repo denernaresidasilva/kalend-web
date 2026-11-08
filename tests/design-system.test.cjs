@@ -67,8 +67,9 @@ test('pre-paint theme bootstrap follows OS changes, manual preference and other 
 
 test('navigation activates exactly the relevant destination including descendants', () => {
   const { navigation, activeDestination } = load('components/super-admin/navigation.ts');
-  assert.equal(navigation.flatMap(group => group.items).length,9);
-  for (const route of ['/super-admin','/super-admin/empresas/nova','/super-admin/configuracoes/pagamentos/PAGBANK','/super-admin/planos/novo']) assert.equal(navigation.flatMap(group => group.items).filter(item => activeDestination(route,item.href)).length,1);
+  assert.equal(navigation.flatMap(group => group.items).length,10);
+  assert.equal(navigation.flatMap(group=>group.items).find(item=>item.href==='/super-admin/auditoria')?.label,'Auditoria');
+  for (const route of ['/super-admin/auditoria','/super-admin','/super-admin/empresas/nova','/super-admin/configuracoes/pagamentos/PAGBANK','/super-admin/planos/novo']) assert.equal(navigation.flatMap(group => group.items).filter(item => activeDestination(route,item.href)).length,1);
   const { Sidebar } = load('components/super-admin/sidebar.tsx', { 'next/link':link, 'next/navigation': { usePathname: () => '/super-admin/planos/novo' } });
   const tree = Sidebar({ mobile: true }); const active = nodes(tree,n => n.props['aria-current'] === 'page');
   assert.equal(active.length,1); assert.equal(active[0].props.href,'/super-admin/planos');

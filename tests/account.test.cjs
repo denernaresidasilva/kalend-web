@@ -93,9 +93,9 @@ test('company selection error preserves server identity and exposes accessible f
  const h=harness({selectError:true});h.render();h.effects();const selector=nodes(h.render(),n=>n.type?.name==='CompanySelector')[0];await selector.props.select('company-1');assert.equal(h.auth.profile.selectedCompanyId,'company-2');assert.match(h.render().props.error,/Não foi possível selecionar/);
 });
 
-test('security exposes real session actions but no unsupported password form',()=>{
+test('security exposes current-password confirmation and revokes sessions on a successful password change',()=>{
  const {AccountSecurity}=load('components/account-security.tsx');const html=renderToStaticMarkup(React.createElement(AccountSecurity,{profile:profile(),leaving:false,onLogout(){},onLogoutAll(){}}));
- assert.match(html,/Alterar senha/);assert.match(html,/ainda não está disponível/);assert.match(html,/Sair de todos/);assert.doesNotMatch(html,/<input|<form|type="password"/);
+ assert.match(html,/Alterar senha/);assert.match(html,/Senha atual/);assert.match(html,/Nova senha/);assert.match(html,/todas as sessões/);assert.match(html,/Sair de todos/);assert.equal((html.match(/type="password"/g) ?? []).length,3);assert.match(html,/autoComplete="current-password"/i);
 });
 
 test('logout-all calls the official endpoint without user, role or tenant; clears only after success',async()=>{

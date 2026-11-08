@@ -33,7 +33,7 @@ async function waitServer() { for (let i = 0; i < 120; i++) { try { if ((await f
       if (url.hostname !== 'api.kalend.invalid') return realFetch(input, init);
       const path = url.pathname;
       window.__requests.push({ path, method: init.method || 'GET', body: init.body ? JSON.parse(init.body) : null });
-      let data;
+      let data, status=200;
       if (path === '/auth/me') data = profile;
       else if (path === '/billing/regularization') {
         const name = params.get('state') || 'TRIAL_EXPIRED';
@@ -45,8 +45,8 @@ async function waitServer() { for (let i = 0; i < 120; i++) { try { if ((await f
       else if (path === '/plans/public') data = plans;
       else if (path === '/communication/push/public-config') data = { available: false, publicKey: null };
       else if (path.includes('notifications')) data = path.includes('unread') ? { count: 0 } : { items: [], unreadCount: 0 };
-      else data = [];
-      return new Response(JSON.stringify(data), { status: 200, headers: { 'content-type': 'application/json' } });
+      else { status=404; data={message:'Endpoint fora do escopo desta fixture de recuperação comercial.'}; }
+      return new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
     };
   });
   const recovery = page.locator('.k-owner-recovery');

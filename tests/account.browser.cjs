@@ -26,7 +26,8 @@ async function waitUrl(url) { for(let i=0;i<120;i++){ try { const response = awa
  const companies=[{id:'company-one',name:'Empresa anterior',slug:'anterior',status:'ACTIVE',isActive:true},{id:'company-two',name:'Empresa selecionada com nome extenso para validação',slug:'selecionada',status:'ACTIVE',isActive:true}];
  let profile={user:{id:'account-fixture',name:'Maria Silva de Validação',email:'conta-com-endereco-longo@example.invalid',isSuperAdmin:role==='SUPER_ADMIN'},systemRole:role==='SUPER_ADMIN'?'SUPER_ADMIN':'USER',memberships:role==='SUPER_ADMIN'?[]:companies.map((company,i)=>({id:'membership-'+i,role,company})),selectedCompanyId:role==='SUPER_ADMIN'?null:'company-two',session:{expiresAt:'2030-01-01T12:00:00Z',refreshExpiresAt:'2030-01-02T12:00:00Z'}};
  if(query.has('fixture-single')){profile.memberships=profile.memberships.slice(0,1);profile.selectedCompanyId=null;}
- window.__accountCalls=[];window.__logoutFailed=false;window.__authExpired=query.has('fixture-expired');
+ if(query.has('fixture-expired'))sessionStorage.setItem('account-fixture-expired','1');else if(query.has('fixture-role')||query.has('fixture-error'))sessionStorage.removeItem('account-fixture-expired');
+ window.__accountCalls=[];window.__logoutFailed=false;window.__authExpired=sessionStorage.getItem('account-fixture-expired')==='1';
  window.fetch=async(input,init={})=>{
   const url=new URL(typeof input==='string'?input:input.url,location.href);
   if(url.hostname!=='api.kalend.invalid')return realFetch(input,init);
@@ -80,21 +81,17 @@ async function waitUrl(url) { for(let i=0;i<120;i++){ try { const response = awa
  await evaluate("document.querySelector('button[aria-label=\"Abrir menu\"]').click()");await sleep(80);
  await evaluate("document.querySelector('dialog a[href=\"/conta#seguranca\"]').click()");await sleep(100);
  assert.equal(await evaluate("!!document.querySelector('dialog')"),false);assert.equal(await evaluate("document.querySelector('h1').textContent"),'Segurança');
- await evaluate("[...document.querySelectorAll('.k-account-page button')].find(e=>e.textContent.includes('Sair de todos')).focus();[...document.querySelectorAll('.k-account-page button')].find(e=>e.textContent.includes('Sair de todos')).click()");await sleep(80);
- assert.equal(await evaluate("document.querySelector('dialog').open"),true);
+ // Security actions now live in Settings; follow the actual link before exercising them.
+ assert.match(await evaluate("[...document.querySelectorAll('a')].find(e=>e.textContent==='Gerenciar configuração de segurança')?.getAttribute('href')"),/^\/(conta|super-admin)\/configuracoes\/seguranca$/);
+ await call('Page.navigate',{url:'http://127.0.0.1:3112/conta/configuracoes/seguranca?fixture-role=CLIENT'});
+ for(let i=0;i<100;i++){if(await evaluate("!!document.querySelector('input[name=currentPassword]')"))break;await sleep(50);}
+ assert.equal(await evaluate("document.querySelectorAll('input[type=password]').length"),3);
+ await evaluate("window.confirm=()=>false;[...document.querySelectorAll('button')].find(e=>e.textContent.includes('Sair de todos')).click()");await sleep(80);
  assert.equal(await evaluate("window.__accountCalls.filter(c=>c.path==='/auth/logout-all').length"),0);
- await evaluate("document.querySelector('dialog button').focus()");
- await call('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9,modifiers:8});await call('Input.dispatchKeyEvent',{type:'keyUp',key:'Tab',code:'Tab',windowsVirtualKeyCode:9,modifiers:8});
- assert.match(await evaluate("document.activeElement.textContent"),/Confirmar/);
- await call('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});await call('Input.dispatchKeyEvent',{type:'keyUp',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
- assert.equal(await evaluate("document.activeElement.getAttribute('aria-label')"),'Fechar menu');
-
- await call('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await call('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await sleep(80);
- assert.equal(await evaluate("!!document.querySelector('dialog')"),false);assert.match(await evaluate("document.activeElement.textContent"),/Sair de todos/);
- await evaluate("[...document.querySelectorAll('.k-account-page button')].find(e=>e.textContent.includes('Sair de todos')).click()");await sleep(80);
- await evaluate("window.__logoutFailed=true;[...document.querySelectorAll('dialog button')].find(e=>e.textContent.includes('Confirmar')).click()");await sleep(150);
- assert.equal(await evaluate('location.pathname'),'/conta');assert.equal(await evaluate("!!document.querySelector('dialog [role=alert]')"),true);
- await evaluate("window.__logoutFailed=false;[...document.querySelectorAll('dialog button')].find(e=>e.textContent.includes('Confirmar')).click()");await sleep(350);assert.equal(await evaluate('location.pathname'),'/');
+ await evaluate("window.confirm=()=>true;window.__logoutFailed=true;[...document.querySelectorAll('button')].find(e=>e.textContent.includes('Sair de todos')).click()");await sleep(150);
+ assert.equal(await evaluate('location.pathname'),'/conta/configuracoes/seguranca');
+ assert.equal(await evaluate("!!document.querySelector('[role=alert]')"),true);
+ await evaluate("window.__logoutFailed=false;[...document.querySelectorAll('button')].find(e=>e.textContent.includes('Sair de todos')).click()");await sleep(350);assert.equal(await evaluate('location.pathname'),'/');
  await navigate('/conta?fixture-role=OWNER&fixture-single');await sleep(100);
  assert.equal(await evaluate("window.__accountCalls.filter(c=>c.path==='/auth/tenant').length"),0);
  assert.equal(await evaluate("document.querySelector('.k-account-profile').innerText.includes('Nenhuma empresa selecionada')"),true);
@@ -107,12 +104,12 @@ async function waitUrl(url) { for(let i=0;i<120;i++){ try { const response = awa
  await evaluate("document.documentElement.dataset.theme='dark';document.documentElement.dataset.themePreference='dark';window.dispatchEvent(new Event('kalend:theme'))");await sleep(50);
  await evaluate("document.querySelector('.k-admin-header button[aria-label=\"Ativar modo claro\"]').click()");await sleep(50);assert.equal(await evaluate("localStorage.getItem('kalend:theme')"),'light');
  await call('Page.reload');await sleep(300);assert.equal(await evaluate("document.documentElement.dataset.theme"),'light');
- await navigate('/conta?fixture-expired');assert.equal(await evaluate("document.body.innerText.includes('sessão não está ativa')"),true);
+ await navigate('/conta?fixture-expired');assert.equal(await evaluate("location.pathname==='/' && !!document.querySelector('form input[name=email]') && !document.querySelector('.k-account-profile')"),true);
  await navigate('/conta?fixture-error');assert.equal(await evaluate("!!document.querySelector('[role=alert]')"),true);assert.equal(await evaluate("!!document.querySelector('.k-account-profile')"),false);
  await navigate('/conta?fixture-role=SUPER_ADMIN');await evaluate("document.documentElement.dataset.theme='dark';document.documentElement.dataset.themePreference='dark';window.dispatchEvent(new Event('kalend:theme'))");await sleep(80);
  const shot=await call('Page.captureScreenshot',{format:'png'});fs.writeFileSync('/tmp/kalend-block2-account-390.png',Buffer.from(shot.data,'base64'));
  await call('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});await sleep(80);const desktop=await call('Page.captureScreenshot',{format:'png'});fs.writeFileSync('/tmp/kalend-block2-account-1440.png',Buffer.from(desktop.data,'base64'));
  const failures=results.filter(r=>r.scrollWidth>r.width+1||r.headerHeight>80||!r.avatarFits||r.controls.length);
- fs.writeFileSync('/tmp/kalend-block2-account-browser.json',JSON.stringify({fixtureOnly:true,results,errors,interactionChecks:'drawer Escape/focus/scroll, section anchors, cancellation, logout-all failure/retry, explicit company choice, avatar/settings destinations, theme/reload, expired session/error passed'},null,2));
+ fs.writeFileSync('/tmp/kalend-block2-account-browser.json',JSON.stringify({fixtureOnly:true,results,errors,interactionChecks:'drawer Escape/focus/scroll, section anchors, settings link, confirmation cancellation, logout-all failure/retry, explicit company choice, avatar/settings destinations, theme/reload, expired session/error passed'},null,2));
  console.log(JSON.stringify({checks:results.length,failures,errors},null,2));if(failures.length||errors.length)process.exitCode=1;
 })().catch(error=>{console.error(error);process.exitCode=1}).finally(()=>{socket?.close();chrome.kill('SIGTERM');server.kill('SIGTERM');});

@@ -1,4 +1,6 @@
-/* No fetch handler or Cache Storage: authenticated pages and API always use the network. */
+/* Cache only the public offline explanation and icons. Never persist authenticated HTML, API or mutations. */
+const PUBLIC_CACHE = 'kalend-public-offline-v1';
+const OFFLINE = '/offline.html';
 const FALLBACK = '/conta';
 function safeUrl(value) {
   try {
@@ -14,8 +16,17 @@ function safeUrl(value) {
 function safeImage(value, fallback) {
   return typeof value === 'string' && /^\/icons\/kalend-(192|512|180)\.png$/.test(value) ? value : fallback;
 }
-self.addEventListener('install', () => { /* Updates wait for the user's action. */ });
-self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
+self.addEventListener('install', event => { event.waitUntil(caches.open(PUBLIC_CACHE).then(cache => cache.addAll([OFFLINE, '/icons/kalend-192.png']))); /* No skipWaiting: update still requires user action. */ });
+self.addEventListener('activate', event => event.waitUntil((async () => {
+  for (const key of await caches.keys()) if (key.startsWith('kalend-public-offline-') && key !== PUBLIC_CACHE) await caches.delete(key);
+  await self.clients.claim();
+})()));
+self.addEventListener('fetch', event => {
+  const request = event.request, url = new URL(request.url);
+  if (request.method !== 'GET' || request.mode !== 'navigate' || url.origin !== self.location.origin || /^\/(api|auth)(\/|$)/.test(url.pathname)) return;
+  // No cache.put of the response: tenant data must never survive in Cache Storage.
+  event.respondWith(fetch(request).catch(() => caches.match(OFFLINE)));
+});
 self.addEventListener('message', event => {
   if (event.data?.type === 'KALEND_UPDATE' && event.source && new URL(event.source.url).origin === self.location.origin) self.skipWaiting();
 });

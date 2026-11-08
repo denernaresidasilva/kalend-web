@@ -557,6 +557,7 @@ function InventoryContent({
                 <label>
                   Serviço a configurar
                   <select
+                    aria-label="Serviço a configurar"
                     value={serviceId}
                     onChange={(e) => {
                       const id = e.target.value;
@@ -596,6 +597,7 @@ function InventoryContent({
                         <label>
                           Produto do material
                           <select
+                            aria-label="Produto do material"
                             value={r.productId}
                             required
                             onChange={(e) =>

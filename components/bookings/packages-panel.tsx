@@ -1,4 +1,5 @@
 "use client";
+import { useCompanyTimezone } from "@/lib/company-timezone";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { tenantApi, jsonBody } from "@/lib/api";
 import { Card } from "@/components/ui/card";
@@ -76,12 +77,13 @@ const statusLabels: Record<string, string> = {
   CANCELLED: "Cancelado",
 };
 function WalletCard({ wallet: w }: { wallet: PackageWallet }) {
+  const timezone = useCompanyTimezone();
   return (
     <article className="k-package-wallet">
       <h3>{w.definition.name}</h3>
       <p>
         {w.customer.name} · {statusLabels[w.status]} · validade{" "}
-        {new Date(w.expiresAt).toLocaleString("pt-BR")}
+        {new Date(w.expiresAt).toLocaleString("pt-BR", { timeZone: timezone })}
       </p>
       <p>
         Sessões disponíveis: <strong>{w.available}</strong> · Selecionadas em
@@ -113,7 +115,7 @@ function WalletCard({ wallet: w }: { wallet: PackageWallet }) {
       {w.validFrom && new Date(w.validFrom) > new Date() && (
         <p>
           Período futuro: disponível a partir de{" "}
-          {new Date(w.validFrom).toLocaleString("pt-BR")}.
+          {new Date(w.validFrom).toLocaleString("pt-BR", { timeZone: timezone })}.
         </p>
       )}
       <p>{w.definition.terms}</p>
@@ -121,7 +123,7 @@ function WalletCard({ wallet: w }: { wallet: PackageWallet }) {
         <summary>Histórico do pacote</summary>
         {w.movements.map((m) => (
           <p key={m.id}>
-            {new Date(m.createdAt).toLocaleString("pt-BR")} ·{" "}
+            {new Date(m.createdAt).toLocaleString("pt-BR", { timeZone: timezone })} ·{" "}
             {
               (
                 {
@@ -710,6 +712,7 @@ export function PackageLineControl({
   run: (fn: () => Promise<unknown>) => Promise<boolean>;
   post: (path: string, body?: unknown) => Promise<unknown>;
 }) {
+  const timezone = useCompanyTimezone();
   const [wallets, setWallets] = useState<PackageWallet[] | null>(null),
     [error, setError] = useState(""),
     [loading, setLoading] = useState(false),
@@ -814,7 +817,7 @@ export function PackageLineControl({
                     .map((s) => (
                       <option key={s.id} value={s.id}>
                         {w.definition.name} · {s.service.name} · validade{" "}
-                        {new Date(w.expiresAt).toLocaleDateString("pt-BR")}
+                        {new Date(w.expiresAt).toLocaleDateString("pt-BR", { timeZone: timezone })}
                       </option>
                     )),
                 )}

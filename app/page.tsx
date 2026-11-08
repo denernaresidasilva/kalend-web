@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 
 import {
   ArrowRight,
@@ -148,6 +149,7 @@ export default function LoginPage() {
 
             <div className="password-label">
               <label htmlFor="password">Senha</label>
+              <Link href="/recuperar-senha">Esqueci minha senha</Link>
 
 
             </div>

@@ -14,6 +14,7 @@ type Settings = {
 };
 type Customer = { id: string; name: string };
 type History = {
+  timezone: string;
   counts: Record<string, number>;
   truncated: boolean;
   requests: Array<{
@@ -296,7 +297,7 @@ export function ConfirmationsPanel({
                 <h4>Agendamento {r.id.slice(0, 8).toUpperCase()}</h4>
                 {r.confirmation?.events.map((e, i) => (
                   <p key={i}>
-                    {new Date(e.createdAt).toLocaleString("pt-BR")} ·{" "}
+                    {new Date(e.createdAt).toLocaleString("pt-BR", { timeZone: history.timezone })} ·{" "}
                     {
                       (
                         {
