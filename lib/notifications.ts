@@ -12,6 +12,7 @@ export type NotificationCount = { unreadCount: number; serverNow: string; compan
 export type NotificationPreferences = { inSystemEnabled: boolean };
 export const NOTIFICATIONS_CHANGED = "kalend:notifications-changed";
 export function safeNotificationUrl(value: unknown): string | null {
+  if(typeof value === "string" && /^\/agendar\/[a-z0-9-]{1,100}\?opportunity=[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}(?:&unit=[a-z0-9][a-z0-9-]{0,79})?$/.test(value))return value;
   return typeof value === "string" && ["/conta", "/conta#perfil", "/conta#seguranca", "/conta#preferencias", "/conta/notificacoes"].includes(value) ? value : null;
 }
 export function notificationType(type: string) {

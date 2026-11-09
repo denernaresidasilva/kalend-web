@@ -259,3 +259,11 @@ test('offline navigation falls back without caching authenticated HTML, API or m
  ]) assert.equal(await w.emit('fetch',{request}),undefined);
  assert.deepEqual(w.cached,[]);
 });
+
+test('a notification click preserves its opportunity unit and refuses ambiguous routing',async()=>{
+ const path='/agendar/qa-studio?opportunity=a32393b7-597c-4e0b-a1bf-e0f0e01c21b1&unit=centro';
+ const w=worker();await w.emit('notificationclick',{notification:{close(){},data:{url:path}}});assert.equal(w.opened[0],'https://dev.kalend.tech'+path);
+ for(const suffix of ['&unit=outra','&redirect=https://evil.test','#unsafe']){
+  const denied=worker();await denied.emit('notificationclick',{notification:{close(){},data:{url:path+suffix}}});assert.equal(denied.opened[0],'https://dev.kalend.tech/conta');
+ }
+});
