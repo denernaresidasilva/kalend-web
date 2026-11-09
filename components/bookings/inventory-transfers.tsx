@@ -64,10 +64,10 @@ function TransferContent({ companyId, userId, unitId, manager, timezone, revisio
       {!history ? <p role="status">Carregando transferências…</p> : <>
         {manager && (units.length ? <form className="k-ops-form" onSubmit={e => { e.preventDefault(); void submit(e.currentTarget); }}>
           <fieldset disabled={busy}><legend>Nova transferência</legend>
-            <label>Produto<select name="productId" required defaultValue=""><option value="" disabled>Selecione</option>
+            <label>Produto<select aria-label="Produto" name="productId" required defaultValue=""><option value="" disabled>Selecione</option>
               {products.filter(p => p.stockManaged && p.stockMilli > 0).map(p => <option key={p.id} value={p.id}>{p.name} ({p.unit})</option>)}
             </select></label>
-            <label>Destino<select name="targetUnitId" required defaultValue=""><option value="" disabled>Selecione</option>
+            <label>Destino<select aria-label="Destino" name="targetUnitId" required defaultValue=""><option value="" disabled>Selecione</option>
               {units.map(unit => <option key={unit.id} value={unit.id}>{unit.name}</option>)}
             </select></label>
             <label>Quantidade<input name="quantity" type="number" min="0.001" max="1000000" step="0.001" required /></label>
