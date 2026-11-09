@@ -47,6 +47,7 @@ function syncChannel() {
   if (typeof window !== "undefined" && typeof BroadcastChannel !== "undefined" && !channel) {
     channel = new BroadcastChannel("kalend-session");
     channel.onmessage = ({ data }) => {
+      if (data === "unit-changed" && typeof window !== "undefined") window.dispatchEvent(new Event("kalend:unit-changed"));
       if (data === "tenant-changed" && typeof window !== "undefined") window.dispatchEvent(new Event("kalend:tenant-changed"));
       if (data === "refreshed") generation++;
       if (data === "ended") endSession(false);
@@ -135,7 +136,9 @@ async function performApiFetch(path: string, init: RequestInit): Promise<Respons
     if (issue && typeof window !== "undefined") window.dispatchEvent(new CustomEvent("kalend:commercial-issue", { detail: issue }));
     const candidateCode = body?.errorCode ?? body?.code ?? body?.message?.code ?? body?.message;
     const errorCode = typeof candidateCode === "string" && /^[A-Z_]{1,80}$/.test(candidateCode) ? candidateCode : undefined;
-    if ((response.status === 403 && ["TENANT_ACCESS_REQUIRED", "UNIT_ACCESS_REQUIRED"].includes(errorCode ?? "")) || errorCode === "UNIT_CONTEXT_CHANGED") tenantChanged();
+    if (response.status === 403 && errorCode === "TENANT_ACCESS_REQUIRED") tenantChanged();
+    if (response.status === 403 && errorCode === "UNIT_ACCESS_REQUIRED" && typeof window!=="undefined") window.dispatchEvent(new Event("kalend:unit-access-required"));
+    if (errorCode === "UNIT_CONTEXT_CHANGED") unitChanged();
     if (response.status === 403 && errorCode === "NO_ACTIVE_COMPANY") {
       endSession();
       if (path !== "/auth/login") redirectToLogin("?reason=no-active-company");
@@ -156,6 +159,11 @@ export function tenantChanged() {
   syncChannel()?.postMessage("tenant-changed");
   if (typeof window !== "undefined") window.dispatchEvent(new Event("kalend:tenant-changed"));
 }
+// A unit change does not invalidate the company's commercial gate or unmount its forms.
+export function unitChanged(){
+  syncChannel()?.postMessage("unit-changed");
+  if(typeof window!=="undefined")window.dispatchEvent(new Event("kalend:unit-changed"));
+}
 // Serialize tenant selection and commercial requests across tabs, without transmitting credentials.
 export async function withTenantLock<T>(work: () => Promise<T>): Promise<T> {
   if (typeof navigator === "undefined" || !navigator.locks) throw new Error("Use um navegador compatível com sessões seguras para gerenciar a assinatura.");
@@ -170,7 +178,7 @@ export async function tenantApi<T>(companyId: string, path: string, init?: Reque
     // The server independently compares this expectation with the live session.
     const operational = /^\/(operations|booking|business-intelligence|campaigns|resources|reviews|intake|assistant)(?:\/|$)/.test(path);
     if (!operational) return api<T>(path, init);
-    if ((tenant.selectedUnitId ?? null) !== expectedUnitId) { tenantChanged(); throw new ApiError(409, undefined, "UNIT_CONTEXT_CHANGED"); }
+    if ((tenant.selectedUnitId ?? null) !== expectedUnitId) { unitChanged(); throw new ApiError(409, undefined, "UNIT_CONTEXT_CHANGED"); }
     const headers: Record<string, string> = {};
     const add = (value: string, key: string) => { if (key.toLowerCase() !== "x-kalend-unit") headers[key] = value; };
     const source = init?.headers;

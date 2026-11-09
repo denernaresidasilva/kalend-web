@@ -26,11 +26,11 @@ export async function withSafeUpdate(work: () => Promise<void>): Promise<void> {
     throw new UpdateBusyError();
   }
 }
-export function watchEditedFields(doc: Document) {
+export function watchEditedFields(doc: Document, ignored?: Element | null) {
   const changed = new Set<Element>();
   const edited = (event: Event) => {
     const target = event.target;
-    if (target instanceof Element && target.matches("input:not([type=hidden]):not([type=submit]):not([type=button]),textarea,select,[contenteditable=true]")) changed.add(target);
+    if (target instanceof Element && !ignored?.contains(target) && target.matches("input:not([type=hidden]):not([type=submit]):not([type=button]),textarea,select,[contenteditable=true]")) changed.add(target);
   };
   const reset = (event: Event) => {
     if (event.target instanceof Element) for (const field of changed) if (event.target.contains(field)) changed.delete(field);

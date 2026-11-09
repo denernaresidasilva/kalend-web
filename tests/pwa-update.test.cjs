@@ -66,3 +66,11 @@ test('real API wrapper retains coordination through response and releases invali
   await assert.rejects(client.apiFetch('//bad', { method: 'POST' }), /Invalid API path/);
   assert.equal(guard.pendingMutations(), 0);
 });
+test('context selector fields are ignored while edits in operational forms remain tracked',()=>{
+ const dom=new JSDOM('<section id="selector"><select><option>A</option><option>B</option></select></section><form><input></form>');
+ const {document,Element,Event}=dom.window;
+ const guard=loader({},{Element})('lib/pwa-update.ts').watchEditedFields(document,document.getElementById('selector'));
+ document.querySelector('select').dispatchEvent(new Event('change',{bubbles:true}));assert.equal(guard.hasEdits(),false);
+ document.querySelector('input').dispatchEvent(new Event('input',{bubbles:true}));assert.equal(guard.hasEdits(),true);
+ document.querySelector('form').reset();assert.equal(guard.hasEdits(),false);guard.dispose();dom.window.close();
+});

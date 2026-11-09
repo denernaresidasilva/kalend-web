@@ -548,3 +548,14 @@ test('operational requests bind to the rendered unit, preserve headers and block
  await api.tenantApi('company','/billing/regularization',undefined,'user');
  assert.equal(calls.at(-1).headers,undefined);
 });
+test('unit denial and context changes never invalidate the company commercial gate',async()=>{
+ const denied=client(()=>response(403,{code:'UNIT_ACCESS_REQUIRED'}));
+ await assert.rejects(denied.api.api('/operations/board'),e=>e.status===403);
+ assert.deepEqual(denied.events,['kalend:unit-access-required']);
+ const changed=client(()=>response(409,{code:'UNIT_CONTEXT_CHANGED'}));
+ await assert.rejects(changed.api.api('/operations/board'),e=>e.status===409);
+ assert.deepEqual(changed.events,['kalend:unit-changed']);
+ const tenant=client(()=>response(403,{code:'TENANT_ACCESS_REQUIRED'}));
+ await assert.rejects(tenant.api.api('/operations/board'),e=>e.status===403);
+ assert.deepEqual(tenant.events,['kalend:tenant-changed']);
+});
