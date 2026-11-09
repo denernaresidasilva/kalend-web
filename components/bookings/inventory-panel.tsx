@@ -1,4 +1,5 @@
 "use client";
+import { InventoryTransfers } from "./inventory-transfers";
 import { useEffect, useRef, useState } from "react";
 import { tenantApi, jsonBody } from "@/lib/api";
 import { Card } from "@/components/ui/card";
@@ -79,6 +80,8 @@ const qty = (m: number | string) =>
     ),
   milli = (v: FormDataEntryValue | null) => Math.round(Number(v) * 1000);
 const labels: Record<string, string> = {
+  TRANSFER_OUT: "Transferência de saída",
+  TRANSFER_IN: "Transferência de entrada",
   ENTRY: "Entrada",
   INTERNAL: "Consumo interno",
   ADJUST_IN: "Ajuste de entrada",
@@ -248,6 +251,7 @@ function InventoryContent({
               materiais. Os indicadores são calculados sobre todo o estoque.
             </p>
           )}
+          <InventoryTransfers companyId={companyId} userId={userId} unitId={unitId} manager={Boolean(editable)} products={data.products} timezone={data.timezone} revision={revision + refresh} onChanged={() => setRefresh(n => n + 1)} />
           {editable && (
             <>
               <details>
@@ -739,7 +743,7 @@ function InventoryContent({
                   {new Intl.DateTimeFormat("pt-BR",{timeZone:data.timezone,dateStyle:"short",timeStyle:"short"}).format(new Date(m.operation.createdAt))} · {qty(m.quantityMilli)} {m.lot.product.unit} · lote{" "}
                   {m.lot.code} · {m.operation.reason}
                 </p>
-                {editable && m.restorableMilli > 0 && (
+                {editable && m.operation.type !== "TRANSFER_OUT" && m.restorableMilli > 0 && (
                   <form
                     className="k-ops-form"
                     onSubmit={(e) => {
