@@ -35,11 +35,11 @@ type History = {
 };
 export function ConfirmationsPanel({
   companyId,
-  userId,
+  userId, unitId = null,
   manager,
 }: {
   companyId: string;
-  userId: string;
+  userId: string; unitId?: string|null;
   manager: boolean;
 }) {
   const { profile } = useAuth();
@@ -60,10 +60,10 @@ export function ConfirmationsPanel({
             companyId,
             "/booking/confirmations/settings",
             undefined,
-            userId,
+            userId, unitId,
           )
         : null,
-      tenantApi<Customer[]>(companyId, "/booking/customers", undefined, userId),
+      tenantApi<Customer[]>(companyId, "/booking/customers", undefined, userId, unitId),
     ])
       .then(([s, c]) => {
         if (live) {
@@ -78,7 +78,7 @@ export function ConfirmationsPanel({
     return () => {
       live = false;
     };
-  }, [companyId, userId, manager]);
+  }, [companyId, userId, unitId, manager]);
   async function save(path: string, body: unknown) {
     setBusy(true);
     setError("");
@@ -87,7 +87,7 @@ export function ConfirmationsPanel({
         companyId,
         "/booking/confirmations/" + path,
         { method: "POST", ...jsonBody(body) },
-        userId,
+        userId, unitId,
       );
       if (path === "settings") setSettings(r as Settings);
       if (path.startsWith("requests/") && selectedCustomer)
@@ -96,7 +96,7 @@ export function ConfirmationsPanel({
             companyId,
             `/booking/confirmations/customers/${selectedCustomer}/history`,
             undefined,
-            userId,
+            userId, unitId,
           ),
         );
     } catch (e) {
@@ -251,7 +251,7 @@ export function ConfirmationsPanel({
                     companyId,
                     `/booking/confirmations/customers/${e.target.value}/history`,
                     undefined,
-                    userId,
+                    userId, unitId,
                   ),
                 );
               } catch (e) {

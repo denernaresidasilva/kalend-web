@@ -44,13 +44,13 @@ const labels: Record<string, string> = {
 };
 export function ClientSubscriptionsPanel({
   companyId,
-  userId,
+  userId, unitId = null,
   own = false,
   manager = false,
   revision = 0,
 }: {
   companyId: string;
-  userId: string;
+  userId: string; unitId?: string|null;
   own?: boolean;
   manager?: boolean;
   revision?: number;
@@ -66,7 +66,7 @@ export function ClientSubscriptionsPanel({
       companyId,
       "/operations/client-subscriptions" + (own ? "/mine" : ""),
       undefined,
-      userId,
+      userId, unitId,
     )
       .then((r) => {
         if (live) {
@@ -83,7 +83,7 @@ export function ClientSubscriptionsPanel({
     return () => {
       live = false;
     };
-  }, [companyId, userId, own, revision, refresh]);
+  }, [companyId, userId, unitId, own, revision, refresh]);
   async function change(id: string, action: string, reason: string) {
     setBusy(true);
     setError("");
@@ -102,7 +102,7 @@ export function ClientSubscriptionsPanel({
             idempotencyKey: crypto.randomUUID(),
           }),
         },
-        userId,
+        userId, unitId,
       );
       setRefresh((n) => n + 1);
       setNotice(

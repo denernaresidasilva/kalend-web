@@ -9,15 +9,15 @@ import { Alert } from "@/components/ui/alert";
 import { money } from "./operations-board";
 type Report = { period: { from: string; to: string; timezone: string }; totals: { giftCardRedeemedCents:number;giftCardRestoredCents:number; receivedCents: number; refundedCents: number; netReceivedCents: number; commissionPaidCents: number }; receipts: Array<{ id: string; saleId: string; createdAt: string; method: string; amountCents: number; reference: string | null }>; refunds: Array<{ receipt?:{method:string};id: string; createdAt: string; amountCents: number; reason: string }>; payouts: Array<{ id: string; createdAt: string; amountCents: number; method: string }>; cashSessions: Array<{ id: string; openedAt: string; closedAt: string | null; expectedCents: number | null; countedCents: number | null; differenceCents: number | null }>; truncated: boolean };
 export function FinancialReport() {
- const { profile } = useAuth(), companyId = profile?.selectedCompanyId ?? "", userId = profile?.user.id ?? "";
- return <>{canUse(profile,"reports") ? <ReportContent key={`${companyId}:${userId}`} companyId={companyId} userId={userId}/> : <p>Relatórios não autorizados pelo proprietário.</p>}{canUse(profile,"inventory") && <InventoryPanel companyId={companyId} userId={userId}/>}</>;
+ const { profile } = useAuth(), companyId = profile?.selectedCompanyId ?? "", userId = profile?.user.id ?? "", unitId = profile?.selectedUnitId??null;
+ return <>{canUse(profile,"reports") ? <ReportContent key={`${companyId}:${userId}:${unitId??"main"}`} companyId={companyId} userId={userId} unitId={unitId}/> : <p>Relatórios não autorizados pelo proprietário.</p>}{canUse(profile,"inventory") && <InventoryPanel companyId={companyId} userId={userId} unitId={unitId}/>}</>;
 }
-function ReportContent({ companyId, userId }: { companyId: string; userId: string }) {
+function ReportContent({ companyId, userId, unitId = null }: { companyId: string; userId: string; unitId?: string|null }) {
  const [period, setPeriod] = useState<{ from?: string; to?: string }>({}), [report, setReport] = useState<Report | null>(null), [error, setError] = useState("");
  const [exporting,setExporting]=useState(false),[exported,setExported]=useState(0);
  const exportAbort=useRef<AbortController|null>(null);
  useEffect(()=>()=>exportAbort.current?.abort(),[]);
- const load = useCallback(async () => tenantApi<Report>(companyId, `/operations/financial-report?${new URLSearchParams(Object.entries(period).filter(([, v]) => v) as [string, string][])}`, undefined, userId), [companyId, userId, period]);
+ const load = useCallback(async () => tenantApi<Report>(companyId, `/operations/financial-report?${new URLSearchParams(Object.entries(period).filter(([, v]) => v) as [string, string][])}`, undefined, userId, unitId), [companyId, userId, unitId, period]);
  useEffect(() => { if (!companyId) return; let live = true; void load().then(r => { if (live) { setReport(r); setError(""); } }).catch(e => { if (live) setError(e instanceof Error ? e.message : "Não foi possível ler o relatório."); }); return () => { live = false; }; }, [load, companyId]);
  async function download() {
   if (!report || exporting) return;
@@ -27,7 +27,7 @@ function ReportContent({ companyId, userId }: { companyId: string; userId: strin
    let cursor:string|null=null;
    do {
     const query:URLSearchParams=new URLSearchParams({from:report.period.from,to:report.period.to,...(cursor?{cursor}:{})});
-    const page:{entries:Array<{kind:string;id:string;at:string;amountCents:number;reference:string|null}>;nextCursor:string|null}=await tenantApi<{entries:Array<{kind:string;id:string;at:string;amountCents:number;reference:string|null}>;nextCursor:string|null}>(companyId,`/operations/financial-report/entries?${query}`,{signal:abort.signal},userId);
+    const page:{entries:Array<{kind:string;id:string;at:string;amountCents:number;reference:string|null}>;nextCursor:string|null}=await tenantApi<{entries:Array<{kind:string;id:string;at:string;amountCents:number;reference:string|null}>;nextCursor:string|null}>(companyId,`/operations/financial-report/entries?${query}`,{signal:abort.signal},userId, unitId);
     if(abort.signal.aborted)throw Error("Exportação cancelada.");
     rows.push(...page.entries.map(r=>[r.kind,r.id,r.at,r.amountCents,r.reference]));setExported(rows.length-1);cursor=page.nextCursor;
     if(rows.length>250001)throw Error("Volume acima do limite de arquivo do navegador. Reduza o período; nenhum arquivo parcial foi gerado.");

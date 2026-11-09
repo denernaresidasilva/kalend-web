@@ -23,10 +23,10 @@ type Policies = {
 };
 export function DepositPolicies({
   companyId,
-  userId,
+  userId, unitId = null,
 }: {
   companyId: string;
-  userId: string;
+  userId: string; unitId?: string|null;
 }) {
   const [data, setData] = useState<Policies | null>(null),
     [catalog, setCatalog] = useState<Catalog | null>(null),
@@ -44,9 +44,9 @@ export function DepositPolicies({
         companyId,
         "/booking/deposit-policies",
         undefined,
-        userId,
+        userId, unitId,
       ),
-      tenantApi<Catalog>(companyId, "/operations/catalog", undefined, userId),
+      tenantApi<Catalog>(companyId, "/operations/catalog", undefined, userId, unitId),
     ])
       .then(([p, c]) => {
         if (live) {
@@ -61,7 +61,7 @@ export function DepositPolicies({
     return () => {
       live = false;
     };
-  }, [companyId, userId]);
+  }, [companyId, userId, unitId]);
   const money = (n: number) =>
     new Intl.NumberFormat("pt-BR", {
       style: "currency",
@@ -110,7 +110,7 @@ export function DepositPolicies({
                           }),
                     }),
                   },
-                  userId,
+                  userId, unitId,
                 );
                 setQuote(r.quote);
                 setData(
@@ -118,7 +118,7 @@ export function DepositPolicies({
                     companyId,
                     "/booking/deposit-policies",
                     undefined,
-                    userId,
+                    userId, unitId,
                   ),
                 );
               } catch (e) {

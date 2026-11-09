@@ -145,12 +145,12 @@ function WalletCard({ wallet: w }: { wallet: PackageWallet }) {
 }
 export function PackagesPanel({
   companyId,
-  userId,
+  userId, unitId = null,
   manager,
   revision,
 }: {
   companyId: string;
-  userId: string;
+  userId: string; unitId?: string|null;
   manager: boolean;
   revision: number;
 }) {
@@ -177,30 +177,30 @@ export function PackagesPanel({
         companyId,
         "/operations/packages/definitions",
         undefined,
-        userId,
+        userId, unitId,
       ),
       tenantApi<PackageWallet[]>(
         companyId,
         "/operations/packages/wallets",
         undefined,
-        userId,
+        userId, unitId,
       ),
       tenantApi<Array<{ id: string; name: string }>>(
         companyId,
         "/booking/customers",
         undefined,
-        userId,
+        userId, unitId,
       ),
-      tenantApi<Catalog>(companyId, "/operations/catalog", undefined, userId),
+      tenantApi<Catalog>(companyId, "/operations/catalog", undefined, userId, unitId),
       tenantApi<{ entitled: boolean }>(
         companyId,
         "/operations/packages/status",
         undefined,
-        userId,
+        userId, unitId,
       ),
     ]);
     return { d, w, c, cat, status };
-  }, [companyId, userId]);
+  }, [companyId, userId, unitId]);
   useEffect(() => {
     let live = true;
     void load()
@@ -232,7 +232,7 @@ export function PackagesPanel({
         companyId,
         "/operations/packages/" + path,
         { method: "POST", ...jsonBody(body) },
-        userId,
+        userId, unitId,
       );
       const r = await load();
       setDefinitions(r.d);
@@ -631,17 +631,17 @@ export function PackagesPanel({
 }
 export function ClientPackages({
   companyId,
-  userId,
+  userId, unitId = null,
 }: {
   companyId: string;
-  userId: string;
+  userId: string; unitId?: string|null;
 }) {
   const [state, setState] = useState<{
       key: string;
       wallets: PackageWallet[];
     } | null>(null),
     [error, setError] = useState(""),
-    key = companyId + ":" + userId;
+    key = companyId + ":" + userId + ":" + (unitId??"main");
   useEffect(() => {
     let live = true;
     const load = () =>
@@ -649,7 +649,7 @@ export function ClientPackages({
         companyId,
         "/operations/packages/mine",
         undefined,
-        userId,
+        userId, unitId,
       )
         .then((wallets) => {
           if (live) setState({ key, wallets });
@@ -666,7 +666,7 @@ export function ClientPackages({
       live = false;
       clearInterval(timer);
     };
-  }, [companyId, userId, key]);
+  }, [companyId, userId, unitId, key]);
   return (
     <Card>
       <details>
@@ -687,7 +687,7 @@ export function ClientPackages({
 }
 export function PackageLineControl({
   companyId,
-  userId,
+  userId, unitId = null,
   customerId,
   lineId,
   serviceId,
@@ -698,7 +698,7 @@ export function PackageLineControl({
   post,
 }: {
   companyId: string;
-  userId: string;
+  userId: string; unitId?: string|null;
   customerId: string;
   lineId: string;
   serviceId: string;
@@ -726,7 +726,7 @@ export function PackageLineControl({
           companyId,
           "/operations/packages/wallets?" + new URLSearchParams({ customerId }),
           undefined,
-          userId,
+          userId, unitId,
         ),
       );
     } catch (e) {

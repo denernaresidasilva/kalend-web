@@ -8,14 +8,14 @@ type Commission = { id: string; status: string; baseCents: number; originalCents
 type Data = { preview: Array<{ lineId: string; service: string; professional: string; amountCents: number }>; commissions: Commission[] };
 type Catalog = { services: Array<{ id: string; name: string }>; professionals: Array<{ id: string; displayName: string; services: Array<{ serviceId: string }> }> };
 const status: Record<string, string> = { GENERATED: "Gerada", PAYABLE: "A pagar", PAID: "Paga", REVERSED: "Estornada" };
-export function CommissionsPanel({ companyId, userId, role, revision }: { companyId: string; userId: string; role: string; revision: number }) {
+export function CommissionsPanel({ companyId, userId, unitId=null, role, revision }: { companyId: string; userId: string; unitId?: string|null; role: string; revision: number }) {
  const manager = ["OWNER", "ADMIN"].includes(role), [data, setData] = useState<Data | null>(null), [catalog, setCatalog] = useState<Catalog>({ services: [], professionals: [] }), [serviceId, setServiceId] = useState("");
  const [error, setError] = useState(""), [busy, setBusy] = useState(false), keys = useRef(new Map<string, string>());
- const load = useCallback(async () => { const d = await tenantApi<Data>(companyId, "/operations/commissions", undefined, userId); const c = manager ? {services: await tenantApi<Catalog["services"]>(companyId,"/booking/services",undefined,userId),professionals:await tenantApi<Catalog["professionals"]>(companyId,"/booking/professionals",undefined,userId)} : { services: [], professionals: [] }; return { d, c }; }, [companyId, userId, manager]);
+ const load = useCallback(async () => { const d = await tenantApi<Data>(companyId, "/operations/commissions", undefined, userId, unitId); const c = manager ? {services: await tenantApi<Catalog["services"]>(companyId,"/booking/services",undefined, userId, unitId),professionals:await tenantApi<Catalog["professionals"]>(companyId,"/booking/professionals",undefined, userId, unitId)} : { services: [], professionals: [] }; return { d, c }; }, [companyId, userId, unitId, manager]);
  useEffect(() => { let live = true; void load().then(({ d, c }) => { if (live) { setData(d); setCatalog(c); setError(""); } }).catch(e => { if (live) setError(e instanceof Error ? e.message : "Não foi possível carregar as comissões."); }); return () => { live = false; }; }, [load, revision]);
  async function send(path: string, body: Record<string, unknown>, keyed = false) {
   setBusy(true); setError(""); const signature = JSON.stringify({ path, body }); if (keyed && !keys.current.has(signature)) keys.current.set(signature, crypto.randomUUID());
-  try { await tenantApi(companyId, `/operations/commissions/${path}`, { method: "POST", ...jsonBody({ ...body, ...(keyed ? { idempotencyKey: keys.current.get(signature) } : {}) }) }, userId); const { d, c } = await load(); setData(d); setCatalog(c); keys.current.delete(signature); }
+  try { await tenantApi(companyId, `/operations/commissions/${path}`, { method: "POST", ...jsonBody({ ...body, ...(keyed ? { idempotencyKey: keys.current.get(signature) } : {}) }) }, userId, unitId); const { d, c } = await load(); setData(d); setCatalog(c); keys.current.delete(signature); }
   catch (e) { setError(e instanceof Error ? e.message : "Não foi possível salvar a comissão."); }
   finally { setBusy(false); }
  }

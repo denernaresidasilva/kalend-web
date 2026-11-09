@@ -8,13 +8,13 @@ type Professional = { id: string; membershipId: string; displayName: string; act
 type Member = { id: string; role: string; user: { name: string } };
 const days = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const minutes = (value: string) => { const [h, m] = value.split(":").map(Number); return h * 60 + m; };
-export function ServiceManagement({ companyId, userId, onChanged }: { companyId: string; userId: string; onChanged: () => void }) {
+export function ServiceManagement({ companyId, userId, unitId = null, onChanged }: { companyId: string; userId: string; unitId?: string|null; onChanged: () => void }) {
   const [services, setServices] = useState<Service[]>([]), [professionals, setProfessionals] = useState<Professional[]>([]), [members, setMembers] = useState<Member[]>([]);
   const [error, setError] = useState(""), [notice, setNotice] = useState(""), [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
-    const [s, p, m] = await Promise.all([tenantApi<Service[]>(companyId, "/booking/services", undefined, userId), tenantApi<Professional[]>(companyId, "/booking/professionals", undefined, userId), tenantApi<Member[]>(companyId, "/booking/members", undefined, userId)]);
+    const [s, p, m] = await Promise.all([tenantApi<Service[]>(companyId, "/booking/services", undefined, userId, unitId), tenantApi<Professional[]>(companyId, "/booking/professionals", undefined, userId, unitId), tenantApi<Member[]>(companyId, "/booking/members", undefined, userId, unitId)]);
     return { s, p, m };
-  }, [companyId, userId]);
+  }, [companyId, userId, unitId]);
   useEffect(() => { let live = true; void load().then(({ s, p, m }) => { if (live) { setServices(s); setProfessionals(p); setMembers(m); } }).catch(cause => { if (live) setError(cause instanceof Error ? cause.message : "Não foi possível carregar a gestão."); }); return () => { live = false; }; }, [load]);
   async function mutate(work: () => Promise<unknown>) {
     setBusy(true); setError(""); setNotice("");
@@ -22,7 +22,7 @@ export function ServiceManagement({ companyId, userId, onChanged }: { companyId:
     catch (cause) { setError(cause instanceof Error ? cause.message : "Não foi possível salvar."); }
     finally { setBusy(false); }
   }
-  const send = (path: string, body: unknown, method = "POST") => tenantApi(companyId, path, { method, ...jsonBody(body) }, userId);
+  const send = (path: string, body: unknown, method = "POST") => tenantApi(companyId, path, { method, ...jsonBody(body) }, userId, unitId);
   const professionalChecks = (ids: string[] = []) => <fieldset><legend>Profissionais que atendem este serviço</legend><div className="k-ops-days">{professionals.filter(p => p.active).map(p => <label key={p.id}><input type="checkbox" name="professionalId" value={p.id} defaultChecked={ids.includes(p.id)} />{p.displayName}</label>)}</div></fieldset>;
   return <section aria-label="Gestão de serviços e profissionais"><Card><details><summary><strong>Gerenciar serviços e profissionais</strong></summary>
     {error && <Alert tone="danger">{error}</Alert>}{notice && <Alert tone="success">{notice}</Alert>}

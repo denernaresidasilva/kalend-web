@@ -90,7 +90,7 @@ const labels: Record<string, string> = {
 };
 export function InventoryPanel(props: {
   companyId: string;
-  userId: string;
+  userId: string; unitId?: string|null;
   manager?: boolean;
   revision?: number;
 }) {
@@ -104,7 +104,7 @@ export function InventoryPanel(props: {
         <summary>Estoque e materiais</summary>
         {open && (
           <InventoryContent
-            key={`${props.companyId}:${props.userId}`}
+            key={`${props.companyId}:${props.userId}:${props.unitId??"main"}`}
             {...props}
           />
         )}
@@ -114,12 +114,12 @@ export function InventoryPanel(props: {
 }
 function InventoryContent({
   companyId,
-  userId,
+  userId, unitId = null,
   manager = false,
   revision = 0,
 }: {
   companyId: string;
-  userId: string;
+  userId: string; unitId?: string|null;
   manager?: boolean;
   revision?: number;
 }) {
@@ -141,7 +141,7 @@ function InventoryContent({
       companyId,
       "/operations/inventory",
       undefined,
-      userId,
+      userId, unitId,
     )
       .then((r) => {
         if (live) {
@@ -158,7 +158,7 @@ function InventoryContent({
     return () => {
       live = false;
     };
-  }, [companyId, userId, revision, refresh]);
+  }, [companyId, userId, unitId, revision, refresh]);
   async function save(
     path: string,
     body: Record<string, unknown>,
@@ -183,7 +183,7 @@ function InventoryContent({
               : {}),
           }),
         },
-        userId,
+        userId, unitId,
       );
       keys.current.delete(signature);
       setRefresh((n) => n + 1);

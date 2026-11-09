@@ -44,10 +44,10 @@ type Dashboard = {
 };
 export function AssistantSettings({
   companyId,
-  userId,
+  userId, unitId = null,
 }: {
   companyId: string;
-  userId: string;
+  userId: string; unitId?: string|null;
 }) {
   const [data, setData] = useState<Settings | null>(null),
     [dash, setDash] = useState<Dashboard | null>(null),
@@ -59,12 +59,12 @@ export function AssistantSettings({
   useEffect(() => {
     let live = true;
     void Promise.all([
-      tenantApi<Settings>(companyId, "/assistant/settings", undefined, userId),
+      tenantApi<Settings>(companyId, "/assistant/settings", undefined, userId, unitId),
       tenantApi<Dashboard>(
         companyId,
         "/assistant/dashboard",
         undefined,
-        userId,
+        userId, unitId,
       ),
     ])
       .then(([s, d]) => {
@@ -84,7 +84,7 @@ export function AssistantSettings({
     return () => {
       live = false;
     };
-  }, [companyId, userId]);
+  }, [companyId, userId, unitId]);
   async function probe() {
     setBusy(true);
     setError("");
@@ -93,11 +93,11 @@ export function AssistantSettings({
         companyId,
         "/assistant/tools",
         { method: "POST", ...jsonBody({ tool: "catalog", arguments: {} }) },
-        userId,
+        userId, unitId,
       );
       setCatalog(result.services);
       setDash(
-        await tenantApi(companyId, "/assistant/dashboard", undefined, userId),
+        await tenantApi(companyId, "/assistant/dashboard", undefined, userId, unitId),
       );
     } catch (e) {
       setError(
@@ -178,14 +178,14 @@ export function AssistantSettings({
                           retentionDays: Number(f.get("retention")),
                         }),
                       },
-                      userId,
+                      userId, unitId,
                     );
                     setData(
                       await tenantApi(
                         companyId,
                         "/assistant/settings",
                         undefined,
-                        userId,
+                        userId, unitId,
                       ),
                     );
                   } catch (e) {

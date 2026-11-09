@@ -25,12 +25,12 @@ type Gift = {
 };
 function GiftCardsContent({
   companyId,
-  userId,
+  userId, unitId = null,
   own = false,
   revision = 0,
 }: {
   companyId: string;
-  userId: string;
+  userId: string; unitId?: string|null;
   own?: boolean;
   revision?: number;
 }) {
@@ -52,7 +52,7 @@ function GiftCardsContent({
         companyId,
         "/operations/gift-cards" + (own ? "/mine" : ""),
         undefined,
-        userId,
+        userId, unitId,
       ),
       own
         ? Promise.resolve([])
@@ -60,7 +60,7 @@ function GiftCardsContent({
             companyId,
             "/booking/customers",
             undefined,
-            userId,
+            userId, unitId,
           ),
       own
         ? Promise.resolve({ entitled: false })
@@ -68,7 +68,7 @@ function GiftCardsContent({
             companyId,
             "/operations/gift-cards/status",
             undefined,
-            userId,
+            userId, unitId,
           ),
     ])
       .then(([rows, people, status]) => {
@@ -90,13 +90,13 @@ function GiftCardsContent({
     return () => {
       live = false;
     };
-  }, [companyId, userId, own, revision, refresh]);
+  }, [companyId, userId, unitId, own, revision, refresh]);
   async function post(path: string, body: unknown = {}) {
     return tenantApi(
       companyId,
       "/operations/gift-cards/" + path,
       { method: "POST", ...jsonBody(body) },
-      userId,
+      userId, unitId,
     );
   }
   return (
@@ -394,11 +394,11 @@ export function GiftCardRedemption({
 
 export function GiftCardsPanel(props: {
   companyId: string;
-  userId: string;
+  userId: string; unitId?: string|null;
   own?: boolean;
   revision?: number;
 }) {
   return (
-    <GiftCardsContent key={`${props.companyId}:${props.userId}`} {...props} />
+    <GiftCardsContent key={`${props.companyId}:${props.userId}:${props.unitId??"main"}`} {...props} />
   );
 }
