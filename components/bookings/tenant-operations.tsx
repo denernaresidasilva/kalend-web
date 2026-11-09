@@ -24,7 +24,7 @@ import { Card } from "@/components/ui/card";
 
 type Request = { timezone: string; id: string; status: string; createdAt: string; holdExpiresAt: string; customer: { id?: string; userId?: string | null; name: string; email?: string | null; phone?: string | null }; items: Array<{ id: string; serviceName: string; priceCents: number; startsAt: string; endsAt: string; professional: { displayName: string } }> };
 type Service = { id: string; name: string; durationMinutes: number; priceCents: number; active: boolean };
-type SetupResult = { service: Service; professional: { displayName: string } };
+type SetupResult = { service: Service; professional: { displayName: string }; professionalReused?:boolean; availabilityPreserved?:boolean };
 const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
 
 export function TenantOperations({ setup = false }: { setup?: boolean }) {
@@ -117,7 +117,7 @@ function TenantOperationsContent({ setup }: { setup: boolean }) {
         professional: { membershipId: data.get("membershipId"), displayName: data.get("professionalName") },
         availability: days.map((weekday) => ({ weekday, startMinute, endMinute })),
       }) }, userId, unitId);
-      setNotice(`Serviço “${result.service.name}” e disponibilidade de ${result.professional.displayName} configurados.`);
+      setNotice(`Serviço “${result.service.name}” vinculado a ${result.professional.displayName}. ${result.professionalReused?"Cadastro profissional existente preservado.":"Cadastro profissional criado."} ${result.availabilityPreserved?"Horários anteriores preservados; alterações podem ser feitas na configuração do profissional.":"Disponibilidade configurada."}`);
       form.reset(); await reload();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Não foi possível configurar o serviço."); }
     finally { setBusy(""); }
