@@ -3,6 +3,9 @@ import { parseCommercialIssue, type CommercialIssue } from "./commercial-errors"
 // Public API base is supplied at build time. Never fall back to production.
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL?.trim() || "").replace(/\/+$/, "");
 const communicationMessages: Record<string, string> = {
+  UNIT_ACCESS_CHANGED: "A política de unidades mudou. Recarregue antes de salvar.",
+  UNIT_ACCESS_PENDING_WORK: "Há compromissos ou atendimentos nas unidades removidas. Acompanhe esses registros antes de limitar o profissional.",
+  COMPANY_SETTINGS_ACCESS_REQUIRED: "Esta configuração compartilhada exige permissão para administrar todas as unidades.",
   UNIT_CONTEXT_CHANGED: "A unidade selecionada mudou. Atualize a página antes de continuar.",
   UNIT_ACCESS_REQUIRED: "Selecione uma unidade autorizada para continuar.",
   NO_ACTIVE_COMPANY: "Esta conta não possui uma empresa vinculada.",
