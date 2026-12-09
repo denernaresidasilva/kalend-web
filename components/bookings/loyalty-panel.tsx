@@ -5,9 +5,9 @@ import { tenantApi, jsonBody } from "@/lib/api";
 import { Card } from "@/components/ui/card";
 import { Alert } from "@/components/ui/alert";
 type Settings={enabled:boolean;spendCents:number;points:number;minPaidCents:number;referralPoints:number};
-type Reward={id:string; name:string; description:string; points:number; active:boolean};
+type Reward={id:string; name:string; description:string; points:number; active:boolean; maxRedemptions:number; _count:{redemptions:number}};
 type Redemption={id:string; rewardName:string; points:number; delivery:{createdAt:string}|null};
-type Wallet={card:{code:string;referralRegistered:boolean};points:number;settings:Settings|null;rewards?:Reward[];redemptions?:Redemption[];entries:Array<{id:string;kind:string;delta:number;createdAt:string}>};
+type Wallet={card:{code:string;referralRegistered:boolean};points:number;pointsToOffset?:number;settings:Settings|null;rewards?:Reward[];redemptions?:Redemption[];entries:Array<{id:string;kind:string;delta:number;createdAt:string}>};
 export function LoyaltyPanel({companyId,userId, unitId = null,manager=false}:{companyId:string;userId: string; unitId?: string|null;manager?:boolean}){
   const timezone = useCompanyTimezone();
  const[data,setData]=useState<{settings:Settings|null;cards?:number;rewards?:Reward[]}|null>(null),[wallet,setWallet]=useState<Wallet|null>(null),[error,setError]=useState(""),[busy,setBusy]=useState(false);
@@ -17,7 +17,7 @@ export function LoyaltyPanel({companyId,userId, unitId = null,manager=false}:{co
  async function save(path:string,body:unknown){setBusy(true);setError("");try{await tenantApi(companyId,`/operations/loyalty/${path}`,{method:"POST",...jsonBody(body)},userId, unitId);if(manager)setData(await tenantApi(companyId,"/operations/loyalty/settings",undefined,userId, unitId));else setWallet(await tenantApi(companyId,"/operations/loyalty/card",undefined,userId, unitId));return true;}catch(e){setError(e instanceof Error?e.message:"Não foi possível salvar.");return false;}finally{setBusy(false);}}
  async function createReward(form: HTMLFormElement) {
   const fields = new FormData(form);
-  const values = {name:fields.get("name"),description:fields.get("description"),points:Number(fields.get("points"))};
+  const values = {name:fields.get("name"),description:fields.get("description"),points:Number(fields.get("points")),maxRedemptions:Number(fields.get("maxRedemptions"))};
   const signature = JSON.stringify(values);
   if (pendingReward.current?.signature !== signature) pendingReward.current = {signature,id:crypto.randomUUID()};
   if (await save("rewards",{...values,id:pendingReward.current.id})) { pendingReward.current = null; form.reset(); }
@@ -35,20 +35,21 @@ export function LoyaltyPanel({companyId,userId, unitId = null,manager=false}:{co
    <label>Nome da recompensa<input name="name" maxLength={120} required /></label>
    <label>Descrição da recompensa<input name="description" maxLength={500} required /></label>
    <label>Pontos exigidos<input name="points" type="number" min={1} max={1000000} required /></label>
+   <label>Limite de resgates<input name="maxRedemptions" type="number" min={1} max={1000000} required /></label>
    <button className="k-button-primary" disabled={busy}>Cadastrar recompensa</button>
   </form>
   {data.rewards?.map(reward=><article key={reward.id}>
-   <h3>{reward.name}</h3><p>{reward.description} · {reward.points} pontos</p>
+   <h3>{reward.name}</h3><p>{reward.description} · {reward.points} pontos · {reward._count.redemptions}/{reward.maxRedemptions} resgates</p>
    <button type="button" className="k-button-secondary" disabled={busy} onClick={()=>void save("rewards/"+reward.id+"/state",{active:!reward.active})}>{reward.active?"Desativar":"Reativar"} {reward.name}</button>
   </article>)}
  </details>
  <LoyaltyRewardDelivery companyId={companyId} userId={userId} unitId={unitId} />
-</>:wallet&&<><div className="k-loyalty-card"><strong>{wallet.points} pontos confirmados</strong><p>Cartão virtual · estabelecimento selecionado</p><code>{wallet.card.code}</code></div><p>{wallet.settings?.enabled?`Ganhe ${wallet.settings.points} ponto(s) a cada R$ ${(wallet.settings.spendCents/100).toFixed(2)} completos, com mínimo de R$ ${(wallet.settings.minPaidCents/100).toFixed(2)} na comanda.`:"O programa está desativado para novos pontos."} Pontos podem ser trocados por recompensas do estabelecimento.</p><p>Compartilhe o código do cartão para indicar. O indicado registra o código antes do primeiro atendimento finalizado; o bônus depende de pagamento e conclusão legítimos.</p>{!wallet.card.referralRegistered&&<form className="k-ops-form" onSubmit={e=>{e.preventDefault();void save("referral",{referralCode:new FormData(e.currentTarget).get("code")});}}><label>Código de quem me indicou<input name="code" maxLength={36} required/></label><button disabled={busy} className="k-button-secondary">Registrar indicação</button></form>}
+</>:wallet&&<><div className="k-loyalty-card"><strong>{wallet.points} pontos disponíveis</strong><p>Cartão virtual · estabelecimento selecionado</p><code>{wallet.card.code}</code></div>{Boolean(wallet.pointsToOffset)&&<p>Estornos compensarão {wallet.pointsToOffset} pontos em ganhos futuros.</p>}<p>{wallet.settings?.enabled?`Ganhe ${wallet.settings.points} ponto(s) a cada R$ ${(wallet.settings.spendCents/100).toFixed(2)} completos, com mínimo de R$ ${(wallet.settings.minPaidCents/100).toFixed(2)} na comanda.`:"O programa está desativado para novos pontos."} Pontos podem ser trocados por recompensas do estabelecimento.</p><p>Compartilhe o código do cartão para indicar. O indicado registra o código antes do primeiro atendimento finalizado; o bônus depende de pagamento e conclusão legítimos.</p>{!wallet.card.referralRegistered&&<form className="k-ops-form" onSubmit={e=>{e.preventDefault();void save("referral",{referralCode:new FormData(e.currentTarget).get("code")});}}><label>Código de quem me indicou<input name="code" maxLength={36} required/></label><button disabled={busy} className="k-button-secondary">Registrar indicação</button></form>}
  {Boolean(wallet.rewards?.length) && <section aria-label="Recompensas disponíveis">
   <h3>Recompensas disponíveis</h3>
   {wallet.rewards?.map(reward=><article key={reward.id}>
    <h4>{reward.name}</h4><p>{reward.description} · {reward.points} pontos</p>
-   <button type="button" className="k-button-secondary" disabled={busy||wallet.points<reward.points} onClick={()=>void redeem(reward)}>Resgatar {reward.name}</button>
+   <button type="button" className="k-button-secondary" disabled={busy||wallet.points<reward.points||reward._count.redemptions>=reward.maxRedemptions} onClick={()=>void redeem(reward)}>{reward._count.redemptions>=reward.maxRedemptions?"Resgates esgotados":`Resgatar ${reward.name}`}</button>
   </article>)}
  </section>}
  {Boolean(wallet.redemptions?.length) && <section aria-label="Meus resgates">
