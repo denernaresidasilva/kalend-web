@@ -10,3 +10,7 @@ export function assertUnitArtifactCompatibility(target,kind,required) {
  catch{throw Error('UNIT_SCOPE_COMPATIBLE_ARTIFACT_REQUIRED');}
  if(identity.unitScopeVersion!==1||!/^[a-f0-9]{40}$/.test(identity.revision??''))throw Error('UNIT_SCOPE_COMPATIBLE_ARTIFACT_REQUIRED');
 }
+export function readWebUnitScopeRequirement(health) {
+ if(health?.status!=='ok'||health.unitScopeVersion!==1||typeof health.unitScopeRequired!=='boolean')throw Error('DEV_API_COMPATIBILITY_UNVERIFIED');
+ return health.unitScopeRequired;
+}
