@@ -176,7 +176,7 @@ export async function tenantApi<T>(companyId: string, path: string, init?: Reque
     if (tenant.selectedCompanyId !== companyId) { tenantChanged(); throw new Error("A empresa selecionada mudou em outra aba. Atualize a página."); }
     // A caller captures its unit when rendering. Legacy callers remain bound to main.
     // The server independently compares this expectation with the live session.
-    const operational = /^\/(operations|booking|business-intelligence|campaigns|resources|reviews|intake|assistant)(?:\/|$)/.test(path);
+    const operational = /^\/(operations|booking|business-intelligence|campaigns|resources|reviews|intake|assistant)(?:\/|$)/.test(path.split(/[?#]/, 1)[0]);
     if (!operational) return api<T>(path, init);
     if ((tenant.selectedUnitId ?? null) !== expectedUnitId) { unitChanged(); throw new ApiError(409, undefined, "UNIT_CONTEXT_CHANGED"); }
     const headers: Record<string, string> = {};

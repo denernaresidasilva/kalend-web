@@ -545,6 +545,13 @@ test('operational requests bind to the rendered unit, preserve headers and block
   assert.equal(Object.keys(calls.at(-1).headers).filter(k=>k.toLowerCase()==='x-kalend-unit').length,1);
   assert.equal(Object.entries(calls.at(-1).headers).find(([k])=>k.toLowerCase()==='content-type')[1],'application/json');
  }
+ for(const path of ['/campaigns?from=2026-12-01','/resources?active=true','/reviews?']) {
+  await api.tenantApi('company',path,undefined,'user','branch');
+  assert.equal(calls.at(-1).headers['X-Kalend-Unit'],'branch');
+  const requests=calls.filter(call=>call.path===path).length;
+  await assert.rejects(api.tenantApi('company',path,undefined,'user'),e=>e.errorCode==='UNIT_CONTEXT_CHANGED');
+  assert.equal(calls.filter(call=>call.path===path).length,requests);
+ }
  await api.tenantApi('company','/billing/regularization',undefined,'user');
  assert.equal(calls.at(-1).headers,undefined);
 });
