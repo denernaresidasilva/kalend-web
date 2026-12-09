@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { Alert } from "@/components/ui/alert";
 import { jsonBody, tenantApi } from "@/lib/api";
+import { downloadCsv } from "@/lib/csv-download";
 
 type Customer = { id: string; name: string; email: string | null; phone: string | null; userId: string | null; updatedAt: string };
 type Directory = { customers: Customer[]; canEdit: boolean; nextCursor: string | null };
@@ -53,6 +54,21 @@ function DirectoryContent({ companyId, userId, unitId }: Scope) {
     } finally { setBusy(false); }
   }
 
+  async function exportContacts() {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const { customers } = await tenantApi<{ customers: Array<Pick<Customer, "name" | "email" | "phone">> }>(
+        companyId, path + "/directory/export", { method: "POST", ...jsonBody({ search: filter.search }) }, userId, unitId,
+      );
+      downloadCsv("kalend-clientes.csv", [["Nome", "E-mail", "Telefone"], ...customers.map(row => [row.name, row.email, row.phone])]);
+      setNotice("Exportação preparada.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Não foi possível exportar os contatos.");
+    } finally { setBusy(false); }
+  }
+
   async function save(customer: Customer, form: HTMLFormElement) {
     const fields = new FormData(form);
     setBusy(true);
@@ -90,6 +106,7 @@ function DirectoryContent({ companyId, userId, unitId }: Scope) {
     {error && <Alert tone="danger">{error}</Alert>}
     {notice && <p role="status">{notice}</p>}
     {!page && !error && <p role="status">Consultando clientes…</p>}
+    {page?.canEdit && <button type="button" className="k-button-secondary" disabled={busy} onClick={() => void exportContacts()}>Exportar resultados em CSV</button>}
     {page?.customers.length === 0 && <p>Nenhum cliente encontrado.</p>}
     {page?.customers.map(customer => <article className="k-card" key={customer.id}>
       <h2>{customer.name}</h2>

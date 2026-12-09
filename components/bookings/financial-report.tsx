@@ -1,4 +1,5 @@
 "use client";
+import { downloadCsv } from "@/lib/csv-download";
 import {canUse} from "@/lib/capabilities";
 import {InventoryPanel} from "./inventory-panel";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -32,9 +33,7 @@ function ReportContent({ companyId, userId, unitId = null }: { companyId: string
     rows.push(...page.entries.map(r=>[r.kind,r.id,r.at,r.amountCents,r.reference]));setExported(rows.length-1);cursor=page.nextCursor;
     if(rows.length>250001)throw Error("Volume acima do limite de arquivo do navegador. Reduza o período; nenhum arquivo parcial foi gerado.");
    } while(cursor);
-   const cell=(v:unknown)=>{let s=String(v??"");if(/^[=+@\-\t\r]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
-   const url=URL.createObjectURL(new Blob(["\uFEFF"+rows.map(row=>row.map(cell).join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");
-   a.href=url;a.download=`kalend-operacional-${report.period.from}-${report.period.to}.csv`;a.click();URL.revokeObjectURL(url);
+   downloadCsv(`kalend-operacional-${report.period.from}-${report.period.to}.csv`, rows);
   } catch(e){setError(abort.signal.aborted?"Exportação cancelada.":e instanceof Error?e.message:"Falha na exportação; nenhum arquivo parcial foi gerado.");}
   finally {setExporting(false);exportAbort.current=null;}
  }
