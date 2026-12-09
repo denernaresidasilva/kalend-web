@@ -67,15 +67,15 @@ function BookingForm({ companyId, userId, unitId, timezone, onConfirmed }: Scope
     {notice && <p role="status">{notice}</p>}
     {!catalog && !error && <p role="status">Carregando dados da agenda…</p>}
     {catalog && <form className="k-ops-form" onSubmit={event => { event.preventDefault(); void submit(event.currentTarget); }}>
-      <label>Cliente cadastrado<select name="customerId" defaultValue="" required>
+      <label>Cliente cadastrado<select aria-label="Cliente cadastrado" name="customerId" defaultValue="" required>
         <option value="" disabled>Selecione um dos clientes recentes</option>
         {catalog.customers.map(customer => <option key={customer.id} value={customer.id}>{customer.name}{customer.phone ? ` · ${customer.phone}` : ""}</option>)}
       </select></label>
-      <label>Serviço do agendamento<select name="serviceId" value={serviceId} onChange={event => setServiceId(event.target.value)} required>
+      <label>Serviço do agendamento<select aria-label="Serviço do agendamento" name="serviceId" value={serviceId} onChange={event => setServiceId(event.target.value)} required>
         <option value="" disabled>Selecione</option>
         {catalog.services.filter(service => service.active).map(service => <option key={service.id} value={service.id}>{service.name}</option>)}
       </select></label>
-      <label>Profissional do agendamento<select key={serviceId} name="professionalId" defaultValue="" required>
+      <label>Profissional do agendamento<select key={serviceId} aria-label="Profissional do agendamento" name="professionalId" defaultValue="" required>
         <option value="" disabled>Selecione</option>
         {professionals.map(pro => <option key={pro.id} value={pro.id}>{pro.displayName}</option>)}
       </select></label>
