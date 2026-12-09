@@ -4,7 +4,7 @@ import {InventoryPanel} from "./inventory-panel";
 import {GiftCardsPanel} from "./gift-cards-panel";
 import { ClientSubscriptionsPanel } from "./client-subscriptions-panel";
 import { PackagesPanel } from "./packages-panel";
-import { LoyaltyPanel } from "./loyalty-panel";
+import { LoyaltyPanel, LoyaltyRewardDelivery } from "./loyalty-panel";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
@@ -146,6 +146,7 @@ function TenantOperationsContent({ setup }: { setup: boolean }) {
     {(maySetup || role === "RECEPTIONIST") && <WaitlistPanel companyId={companyId} userId={userId} unitId={unitId} manager={maySetup} />}
     {maySetup && <DepositPolicies companyId={companyId} userId={userId} unitId={unitId}/>}
     {maySetup && <LoyaltyPanel companyId={companyId} userId={userId} unitId={unitId} manager />}
+    {role === "RECEPTIONIST" && canUse(profile,"pos") && <Card><LoyaltyRewardDelivery companyId={companyId} userId={userId} unitId={unitId} /></Card>}
     {maySetup && <AutomationsPanel companyId={companyId} userId={userId} unitId={unitId} />}
     {mayDecide && <InternalBooking companyId={companyId} userId={userId} unitId={unitId} timezone={timezone} onConfirmed={onBookingChange} />}
     <TenantAgenda companyId={companyId} userId={userId} unitId={unitId} revision={agendaRevision} />
