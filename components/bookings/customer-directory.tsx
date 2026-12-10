@@ -9,7 +9,7 @@ import { downloadCsv } from "@/lib/csv-download";
 
 type Customer = { id: string; name: string; email: string | null; phone: string | null; userId: string | null; updatedAt: string };
 type DirectoryCustomer = Customer & { _count?: { mergedProfiles: number }; mergedProfiles?: Array<{ secondary: Customer }> };
-type MergePreview = { primary: Customer & { _count: { requests: number; posSales: number } }; secondary: MergePreview["primary"]; previewVersion: string };
+type MergePreview = { primary: Customer & { _count: { requests: number; posSales: number } }; secondary: MergePreview["primary"]; previewVersion: string; hasPendingInvitation: boolean };
 type Directory = { customers: DirectoryCustomer[]; canEdit: boolean; nextCursor: string | null };
 type Scope = { companyId: string; userId: string; unitId: string | null };
 
@@ -165,6 +165,7 @@ function DirectoryContent({ companyId, userId, unitId }: Scope) {
           <dt>Histórico do secundário</dt><dd>{preview.secondary._count.requests} agendamentos e {preview.secondary._count.posSales} comandas no cadastro de origem</dd>
         </dl>
         <p>O cadastro principal reúne os contatos no CRM. Históricos, benefícios, consentimentos e permissões permanecem vinculados à origem.</p>
+        {preview.hasPendingInvitation && <p>O convite de acesso pendente do cadastro secundário será revogado.</p>}
         <button type="button" className="k-button-primary" disabled={busy} onClick={() => void merge(preview.secondary, preview)}>Confirmar mesclagem</button>
       </>}
     </section>}
