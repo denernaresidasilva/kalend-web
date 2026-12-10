@@ -28,6 +28,10 @@ flock -n 9 || { echo 'DEV_RELEASE_ALREADY_RUNNING'; exit 66; }
 git diff --quiet && git diff --cached --quiet || { echo 'PRESERVE_UNCOMMITTED_DEV_CHANGES'; exit 67; }
 git cat-file -e "$revision^{commit}"
 git merge-base --is-ancestor HEAD "$revision" || { echo 'DEV_RELEASE_NOT_FAST_FORWARD'; exit 68; }
+if [[ "$kind" = web ]]; then
+ [[ "$(git symbolic-ref HEAD)" = refs/heads/develop ]] || exit 68
+ previous_head=$(git rev-parse HEAD)
+fi
 releases="$HOME/.kalend-releases/$kind"
 release="$releases/$revision"
 mkdir -p "$releases"
@@ -84,6 +88,9 @@ rollback_on_exit() {
 import {switchRelease} from './scripts/ops/release-layout.mjs';
 switchRelease(process.argv[2],process.argv[3]);
 JS
+  if [[ "$kind" = web ]]; then
+   git -C "$app" checkout develop || { echo 'PREVIOUS_WEB_CHECKOUT_RESTORE_FAILED'; exit "$result"; }
+  fi
   pm2 restart "$service" || echo 'PREVIOUS_ARTIFACT_RESTORED_SERVICE_RESTART_REQUIRES_ATTENTION'
   echo 'DEV_ACTIVATION_FAILED_PREVIOUS_ARTIFACT_RESTORED_SCHEMA_PRESERVED'
  fi
@@ -97,6 +104,11 @@ node --input-type=module - "$app" "$release" <<'JS'
 import {switchRelease} from './scripts/ops/release-layout.mjs';
 switchRelease(process.argv[2],process.argv[3]);
 JS
+if [[ "$kind" = web ]]; then
+ # Next indexes public/ at startup from the PM2 working directory.
+ # Keep develop at the previous verified revision until all checks pass.
+ git -C "$app" checkout --detach "$revision"
+fi
 ok=false
 if pm2 restart "$service"; then
  for i in {1..20}; do
@@ -106,7 +118,13 @@ if pm2 restart "$service"; then
 fi
 if [[ "$ok" != true ]]; then exit 71; fi
 cd "$app"
-git checkout develop
-git merge --ff-only "$revision"
+if [[ "$kind" = web ]]; then
+ node scripts/ops/verify-pwa-assets.mjs https://dev.kalend.tech
+ git update-ref -m 'Activate verified DEV release' refs/heads/develop "$revision" "$previous_head"
+ git symbolic-ref HEAD refs/heads/develop
+else
+ git checkout develop
+ git merge --ff-only "$revision"
+fi
 verified=true
 echo "DEV_RELEASE_VERIFIED $kind $revision"
