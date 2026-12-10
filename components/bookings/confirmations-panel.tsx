@@ -241,6 +241,7 @@ export function ConfirmationsPanel({
         <label>
           Cliente do histórico
           <select
+            aria-label="Cliente do histórico"
             defaultValue=""
             disabled={busy}
             onChange={async (e) => {
