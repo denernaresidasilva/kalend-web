@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const backendRoot = path.resolve(process.env.KALEND_API_SOURCE_ROOT || '../kalend-api/src');
 const ts = require('typescript');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
@@ -122,7 +123,7 @@ test('loading and read failures use the existing resource UI without prematurely
 test('Web provider forms execute the actual API validator for all providers and TLS/SSL', () => {
   const decorator = () => () => {};
   const mocks = { '@nestjs/common': { BadRequestException: Error, ConflictException: Error, ServiceUnavailableException: Error, Injectable: decorator, Inject: decorator }, '../prisma/prisma.service.js': {}, '../billing/secret-vault.js': {}, './transports.js': {}, './push.js': { validateVapid() {} }, './network.js': { allowedHost() {} } };
-  const backend = load('../kalend-api/src/communication/email.ts', mocks);
+  const backend = load(path.join(backendRoot, 'communication/email.ts'), mocks);
   for (const [provider, preset] of Object.entries(contract.emailProviders)) for (const security of ['TLS', 'SSL']) {
     const payload = { provider, email: 'test@example.test', smtpHost: preset.host || 'smtp.custom.test', smtpPort: security === 'SSL' ? 465 : preset.port, security, password: 'test-only' };
     const validated = backend.emailInput(payload); assert.equal(validated.config.host, payload.smtpHost); assert.equal(validated.config.secure, String(security === 'SSL')); assert.equal(validated.config.fromEmail, payload.email);
@@ -203,7 +204,7 @@ test('AuthProvider remounts the email resource for company/user changes and deni
 test('global SMTP UI save/test/enable preserves actual backend legacy fromName, replyTo and provider', async () => {
   const decorator = () => () => {};
   const mocks = { '@nestjs/common': { BadRequestException: Error, ConflictException: Error, ServiceUnavailableException: Error, Injectable: decorator, Inject: decorator }, '../prisma/prisma.service.js': {}, '../billing/secret-vault.js': {}, './transports.js': {}, './push.js': { validateVapid() {} }, './network.js': { allowedHost() {} } };
-  const { EmailService } = load('../kalend-api/src/communication/email.ts', mocks);
+  const { EmailService } = load(path.join(backendRoot, 'communication/email.ts'), mocks);
   let stored = { environment: 'SANDBOX', enabled: false, revision: 1, credentialsEncrypted: 'encrypted-test-only', config: { host: 'smtp.gmail.com', port: '587', secure: 'false', username: 'sender@gmail.com', fromEmail: 'sender@gmail.com', fromName: 'Minha marca', replyTo: 'reply@example.test', emailProvider: 'GOOGLE' } };
   const db = { globalCommunicationProvider: { findUnique: async () => stored, upsert: async ({ update }) => { stored = { ...stored, ...update, revision: stored.revision + 1 }; }, updateMany: async ({ data }) => { stored = { ...stored, ...data }; return { count: 1 }; } }, $transaction: fn => fn(db) };
   const service = new EmailService(db, { encrypt: () => 'encrypted-test-only', decrypt: () => JSON.stringify({ password: 'test-only' }) }, { send: async config => { assert.equal(config.fromName, 'Minha marca'); assert.equal(config.replyTo, 'reply@example.test'); return 'id'; } });

@@ -29,6 +29,24 @@ jobs:
       - run: npm audit --audit-level=moderate
       - run: npm run lint
       - run: npm run test:release
+      - name: Obter código do contrato da API publicada em DEV
+        shell: bash
+        run: |
+          set -euo pipefail
+          revision=$(curl -fsS --max-time 15 https://api-dev.kalend.tech/health | node --input-type=module -e '
+            let body = "";
+            for await (const chunk of process.stdin) body += chunk;
+            const health = JSON.parse(body);
+            if (health.status !== "ok" || health.contractVersion !== 1 ||
+                !/^[a-f0-9]{40}$/.test(health.revision ?? "")) process.exit(1);
+            console.log(health.revision);
+          ')
+          api_source=$(mktemp -d "$RUNNER_TEMP/kalend-api-contract.XXXXXXXX")
+          git -C "$api_source" init -q
+          git -C "$api_source" fetch --no-tags --depth=1 https://github.com/denernaresidasilva/kalend-api.git "$revision"
+          test "$(git -C "$api_source" rev-parse FETCH_HEAD)" = "$revision"
+          git -C "$api_source" archive "$revision" src | tar -x -C "$api_source"
+          printf 'KALEND_API_SOURCE_ROOT=%s/src\n' "$api_source" >> "$GITHUB_ENV"
       - run: npm test
       - run: npm run build -- --webpack
   deploy:

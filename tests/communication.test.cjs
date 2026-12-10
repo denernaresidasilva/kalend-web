@@ -341,7 +341,7 @@ test('resource retry inside a form is explicitly a non-submit button', () => {
   const tree = ResourceState({ loading: false, error: 'Serviço indisponível.', retry: () => { retries++; }, children: null });
   const button = nodes(tree, node => node.type === 'button')[0]; assert.equal(button.props.type, 'button'); button.props.onClick(); assert.equal(retries, 1);
 });
-const backendRoot = path.resolve('../kalend-api/src');
+const backendRoot = path.resolve(process.env.KALEND_API_SOURCE_ROOT || '../kalend-api/src');
 test('frontend provider/template payloads execute the real local backend validators, including optional replyTo', { skip: !fs.existsSync(path.join(backendRoot, 'communication/configuration.ts')) }, () => {
   // Mock only DI/network infrastructure: actual configuration, template and common validators execute.
   const decorator = () => () => {};
@@ -390,7 +390,7 @@ test('communication navigation contains exactly the five operational sections', 
   assert.deepEqual(nodes(h.render(), n => n.type === 'button').map(n => n.props.children), ['Templates internos', 'Fila / Outbox', 'Entregas', 'Falhas', 'Logs']);
 });
 test('every backend event has a Portuguese label and template submits channel without physical provider', () => {
-  const backend = fs.readFileSync('../kalend-api/src/communication/contracts.ts', 'utf8').split('] as const;')[0];
+  const backend = fs.readFileSync(path.join(backendRoot, 'communication/contracts.ts'), 'utf8').split('] as const;')[0];
   const events = [...backend.matchAll(/'([A-Z_]+)'/g)].map(m => m[1]);
   for (const event of events) { assert.ok(contract.eventLabels[event]); assert.notEqual(contract.eventLabel(event), event); }
   const h = harness('components/communication-templates.tsx', 'InternalTemplateEditor', { event: { event: 'OWNER_WELCOME', variables: [] }, channel: 'EMAIL', providers: [provider()], saved() {} });
