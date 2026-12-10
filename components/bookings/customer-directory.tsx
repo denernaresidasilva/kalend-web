@@ -115,12 +115,27 @@ function DirectoryContent({ companyId, userId, unitId }: Scope) {
           expectedUpdatedAt: customer.updatedAt,
         }),
       }, userId, unitId);
-      setPage(current => current && { ...current, customers: current.customers.map(row => row.id === updated.id ? { ...row, ...updated } : row) });
+      setPage(current => current && { ...current, customers: current.customers.map(row => row.id === updated.id
+        ? { ...row, ...updated }
+        : { ...row, mergedProfiles: row.mergedProfiles?.map(link => link.secondary.id === updated.id ? { secondary: updated } : link) },
+      ) });
       setEdited(null);
       setNotice("Cadastro atualizado.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Não foi possível editar o cadastro.");
     } finally { setBusy(false); }
+  }
+
+  function contactEditor(customer: Customer) {
+    return edited === customer.id ?
+        <form className="k-ops-form" onSubmit={event => { event.preventDefault(); void save(customer, event.currentTarget); }}>
+          <label>Nome do cliente<input name="name" defaultValue={customer.name} maxLength={160} required /></label>
+          <label>E-mail do cliente<input name="email" type="email" defaultValue={customer.email ?? ""} maxLength={254} disabled={!!customer.userId} /></label>
+          <label>Telefone do cliente<input name="phone" type="tel" defaultValue={customer.phone ?? ""} maxLength={32} /></label>
+          {customer.userId && <p>O e-mail pertence à conta ativada do cliente.</p>}
+          <button className="k-button-primary" disabled={busy}>Salvar cadastro</button>
+          <button className="k-button-secondary" type="button" disabled={busy} onClick={() => setEdited(null)}>Cancelar edição</button>
+        </form> : <button type="button" className="k-button-secondary" disabled={busy} onClick={() => setEdited(customer.id)}>Editar cadastro de {customer.name}</button>;
   }
 
   return <main className="k-ops-page">
@@ -161,6 +176,7 @@ function DirectoryContent({ companyId, userId, unitId }: Scope) {
         <summary>Cadastros reunidos ({customer._count?.mergedProfiles})</summary>
         <ul>{customer.mergedProfiles.map(({ secondary }) => <li key={secondary.id}>
           {secondary.name} · {[secondary.email, secondary.phone].filter(Boolean).join(" · ") || "Contato não registrado"}
+          {page.canEdit && contactEditor(secondary)}
         </li>)}</ul>
       </details>}
       {page.canEdit && <button type="button" className="k-button-secondary" disabled={busy || primary?.id === customer.id}
@@ -170,15 +186,7 @@ function DirectoryContent({ companyId, userId, unitId }: Scope) {
           setDraftSearch(customer.name);
           setFilter(old => ({ search: customer.name, revision: old.revision + 1 }));
         }}>{primary ? `Usar ${customer.name} como secundário` : `Buscar possíveis duplicados de ${customer.name}`}</button>}
-      {page.canEdit && (edited === customer.id ?
-        <form className="k-ops-form" onSubmit={event => { event.preventDefault(); void save(customer, event.currentTarget); }}>
-          <label>Nome do cliente<input name="name" defaultValue={customer.name} maxLength={160} required /></label>
-          <label>E-mail do cliente<input name="email" type="email" defaultValue={customer.email ?? ""} maxLength={254} disabled={!!customer.userId} /></label>
-          <label>Telefone do cliente<input name="phone" type="tel" defaultValue={customer.phone ?? ""} maxLength={32} /></label>
-          {customer.userId && <p>O e-mail pertence à conta ativada do cliente.</p>}
-          <button className="k-button-primary" disabled={busy}>Salvar cadastro</button>
-          <button className="k-button-secondary" type="button" disabled={busy} onClick={() => setEdited(null)}>Cancelar edição</button>
-        </form> : <button type="button" className="k-button-secondary" disabled={busy} onClick={() => setEdited(customer.id)}>Editar cadastro de {customer.name}</button>)}
+      {page.canEdit && contactEditor(customer)}
     </article>)}
     {page?.nextCursor && <button type="button" className="k-button-secondary" disabled={busy} onClick={() => void more()}>Carregar mais clientes</button>}
   </main>;
