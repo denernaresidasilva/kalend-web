@@ -20,6 +20,7 @@ type History = {
   requests: Array<{
     id: string;
     status: string;
+    customer?: Customer;
     items: Array<{
       id: string;
       serviceId: string;
@@ -241,8 +242,10 @@ export function ConfirmationsPanel({
           Cliente do histórico
           <select
             defaultValue=""
+            disabled={busy}
             onChange={async (e) => {
               setSelectedCustomer(e.target.value);
+              setHistory(null);
               setBusy(true);
               setError("");
               try {
@@ -295,6 +298,7 @@ export function ConfirmationsPanel({
             {history.requests.map((r) => (
               <article key={r.id}>
                 <h4>Agendamento {r.id.slice(0, 8).toUpperCase()}</h4>
+                {r.customer && <p>Cadastro de origem · {r.customer.name}</p>}
                 {r.confirmation?.events.map((e, i) => (
                   <p key={i}>
                     {new Date(e.createdAt).toLocaleString("pt-BR", { timeZone: history.timezone })} ·{" "}
