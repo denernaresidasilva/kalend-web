@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { chromium } from '@playwright/test';
+import { chromium, expect } from '@playwright/test';
 
 const target = new URL(process.argv[2]);
 const local = target.protocol === 'http:' && target.hostname === '127.0.0.1';
@@ -40,7 +40,10 @@ try {
   assert.equal((await page.goto(origin))?.status(), 200);
   await page.waitForFunction(async () => {
     const registration = await navigator.serviceWorker.getRegistration();
-    return registration?.active?.state === 'activated' && Boolean(navigator.serviceWorker.controller);
+    return registration?.active?.state === 'activated' &&
+      Boolean(navigator.serviceWorker.controller) &&
+      Boolean(await caches.match('/offline.html')) &&
+      Boolean(await caches.match('/icons/kalend-192.png'));
   });
   const cached = () => page.evaluate(async () => {
     const keys = await caches.keys();
@@ -49,7 +52,7 @@ try {
     ))).flat().sort();
   });
   const publicAssets = ['/icons/kalend-192.png', '/offline.html'];
-  assert.deepEqual(await cached(), publicAssets);
+  await expect.poll(cached).toEqual(publicAssets);
   if (local) {
     await page.goto(origin + '/qa-private');
     assert.match(await page.locator('body').innerText(), /QA-PRIVATE-FINANCIAL-CLINICAL/);
