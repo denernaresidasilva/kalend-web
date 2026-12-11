@@ -4,6 +4,7 @@ import { tenantApi, jsonBody } from "@/lib/api";
 import { Card } from "@/components/ui/card";
 import { Alert } from "@/components/ui/alert";
 import { money } from "@/lib/money";
+import { ClientServiceGatewaySettings } from "./client-service-gateway-settings";
 type Enrollment = {
   id: string;
   status: string;
@@ -120,6 +121,13 @@ export function ClientSubscriptionsPanel({
     <Card>
       <details className="k-package-settings">
         <summary>Clubes e renovações dos clientes</summary>
+        {manager && !own && (
+          <ClientServiceGatewaySettings
+            companyId={companyId}
+            userId={userId}
+            unitId={unitId}
+          />
+        )}
         <p>
           Renovação manual no PDV. Nenhuma cobrança recorrente externa será
           feita. Um ciclo antecipado fica disponível somente no período
