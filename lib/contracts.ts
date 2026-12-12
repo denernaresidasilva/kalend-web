@@ -62,7 +62,7 @@ export type Regularization = {
   subscription?: null | {
     id: string; status: string; planId: string; planName: string; billingInterval: "MONTHLY" | "YEARLY";
     trialStartedAt: string | null; trialEndsAt: string | null; currentPeriodEnd: string | null;
-    graceEndsAt: string | null; cancelAtPeriodEnd: boolean;
+    graceEndsAt: string | null; cancelAtPeriodEnd: boolean; canCancelAtPeriodEnd?: boolean;
   };
   plans?: PublicPlan[];
   gateways?: Array<{ provider: Gateway["gateway"]; environment: Gateway["environment"]; capabilities: Capabilities }>;

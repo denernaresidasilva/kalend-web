@@ -601,3 +601,36 @@ test('branch staff can see the subscription but cannot open commercial actions',
   assert.doesNotMatch(textOf(tree), /Cancelar assinatura imediatamente|Iniciar checkout|Revisar escolha e continuar/);
   assert.equal(nodes(tree, n => n.type === 'form').length, 0);
 });
+
+
+test('checkout conflicts show the actionable reason without echoing an API payload', async () => {
+  for (const [code, message] of [
+    ['CHECKOUT_PLAN_CAPACITY_EXCEEDED', /uso atual da empresa/],
+    ['CHECKOUT_PRICE_CHANGED', /Revise o preço atualizado/],
+  ]) {
+    const { api } = client(() => response(409, { code, message: 'INTERNAL_DIAGNOSTIC' }));
+    await assert.rejects(api.api('/billing/checkout', { method: 'POST' }), err =>
+      err.errorCode === code && message.test(err.message) && !err.message.includes('INTERNAL_DIAGNOSTIC'));
+  }
+});
+
+test('billing can request a scheduled end only when the contract advertises that capability', async () => {
+  const calls = [];
+  const fixture = regularizationFixture();
+  const state = { ...fixture, subscription: { ...fixture.subscription, status: 'ACTIVE', canCancelAtPeriodEnd: true } };
+  const h = harness('components/regularization-panel.tsx', 'RegularizationPanel', {
+    '@/lib/api': {
+      jsonBody: value => ({ body: JSON.stringify(value) }),
+      tenantApi: async (_company, path, init) => { calls.push({ path, init }); return state; },
+    },
+  }, { window: { confirm: () => true } });
+  const props = { companyId: 'company', state };
+  button(h.render(props), 'Encerrar ao fim do período pago').props.onClick();
+  await new Promise(resolve => setImmediate(resolve));
+  const call = calls.find(item => item.path.endsWith('/cancel'));
+  assert.deepEqual(JSON.parse(call.init.body), { atPeriodEnd: true });
+  const unsupported = h.render({ ...props, state: { ...state, subscription: {
+    ...state.subscription, canCancelAtPeriodEnd: false,
+  } } });
+  assert.doesNotMatch(textOf(unsupported), /Encerrar ao fim do período pago/);
+});
