@@ -41,7 +41,21 @@ export function RegularizationPanel({ companyId, state, recovery = false, plansO
     catch (err) { setData(null); setError(err instanceof Error ? err.message : "Não foi possível carregar a assinatura."); }
     finally { setLoading(false); }
   }, [companyId, userId]);
-  useEffect(() => { const refresh = () => { if (!operation.current) void load(); }; const timer = setTimeout(() => void load(false), 0); window.addEventListener("focus", refresh); return () => { clearTimeout(timer); window.removeEventListener("focus", refresh); }; }, [load]);
+  useEffect(() => {
+    const refresh = () => { if (!operation.current) void load(); };
+    const visible = () => { if (document.visibilityState === "visible") refresh(); };
+    const restored = (event: PageTransitionEvent) => { if (event.persisted) refresh(); };
+    const timer = setTimeout(() => void load(false), 0);
+    window.addEventListener("focus", refresh);
+    window.addEventListener("pageshow", restored);
+    document.addEventListener("visibilitychange", visible);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("pageshow", restored);
+      document.removeEventListener("visibilitychange", visible);
+    };
+  }, [load]);
   const canManage = data?.billingManagementAllowed !== false;
   const quote = data?.recoveryQuote;
   const plan = data?.plans?.find(p => p.id === planId);

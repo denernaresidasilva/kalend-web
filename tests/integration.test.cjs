@@ -634,3 +634,33 @@ test('billing can request a scheduled end only when the contract advertises that
   } } });
   assert.doesNotMatch(textOf(unsupported), /Encerrar ao fim do período pago/);
 });
+
+test('mobile checkout refreshes on app resume and browser page restoration', async () => {
+  const handlers = new Map();
+  const target = {
+    addEventListener: (name, callback) => handlers.set(name, callback),
+    removeEventListener: name => handlers.delete(name),
+  };
+  const document = { ...target, visibilityState: 'hidden' };
+  const effects = [];
+  const refreshes = [];
+  const { RegularizationPanel } = load('components/regularization-panel.tsx', {
+    react: { ...React, useState: state => [state, () => {}], useRef: current => ({ current }),
+      useEffect: effect => effects.push(effect), useCallback: callback => callback },
+    '@/lib/commercial-state': { getCommercialState: async (_company, _user, refresh) => {
+      refreshes.push(refresh);
+      return regularizationFixture();
+    } },
+  }, { window: target, document });
+  RegularizationPanel({ companyId: 'company' });
+  const cleanup = effects[0]();
+  handlers.get('visibilitychange')();
+  assert.deepEqual(refreshes, []);
+  document.visibilityState = 'visible';
+  handlers.get('visibilitychange')();
+  handlers.get('pageshow')({ persisted: false });
+  handlers.get('pageshow')({ persisted: true });
+  cleanup();
+  assert.deepEqual(refreshes, [true, true]);
+  assert.equal(handlers.size, 0);
+});
