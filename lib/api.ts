@@ -2,7 +2,10 @@ import { withPendingMutation } from "./pwa-update";
 import { parseCommercialIssue, type CommercialIssue } from "./commercial-errors";
 // Public API base is supplied at build time. Never fall back to production.
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL?.trim() || "").replace(/\/+$/, "");
-const communicationMessages: Record<string, string> = {
+const actionMessages: Record<string, string> = {
+  CHECKOUT_PLAN_CAPACITY_EXCEEDED: "O plano escolhido tem limites menores que o uso atual da empresa. Escolha um plano compatível ou ajuste os recursos ativos antes de pagar.",
+  CHECKOUT_PRICE_CHANGED: "O valor mudou. Revise o preço atualizado antes de continuar.",
+  COMPANY_BILLING_ACCESS_REQUIRED: "A gestão da assinatura exige acesso a todas as unidades da empresa.",
   UNIT_ACCESS_CHANGED: "A política de unidades mudou. Recarregue antes de salvar.",
   UNIT_ACCESS_PENDING_WORK: "Há compromissos ou atendimentos nas unidades removidas. Acompanhe esses registros antes de limitar o profissional.",
   COMPANY_SETTINGS_ACCESS_REQUIRED: "Esta configuração compartilhada exige permissão para administrar todas as unidades.",
@@ -37,7 +40,7 @@ const messages: Record<number, string> = {
   503: "Serviço ou integração indisponível. Tente novamente mais tarde.",
 };
 export class ApiError extends Error {
-  constructor(public status: number, public issue?: CommercialIssue, public errorCode?: string) { super(issue ? (issue.code === "PLAN_LIMIT_REACHED" ? "O limite do plano foi atingido." : issue.code === "SUBSCRIPTION_REQUIRED" ? "Sua assinatura precisa de regularização." : "Recurso indisponível no plano atual.") : (errorCode && communicationMessages[errorCode]) || messages[status] || "Não foi possível conectar ao serviço. Tente novamente."); }
+  constructor(public status: number, public issue?: CommercialIssue, public errorCode?: string) { super(issue ? (issue.code === "PLAN_LIMIT_REACHED" ? "O limite do plano foi atingido." : issue.code === "SUBSCRIPTION_REQUIRED" ? "Sua assinatura precisa de regularização." : "Recurso indisponível no plano atual.") : (errorCode && actionMessages[errorCode]) || messages[status] || "Não foi possível conectar ao serviço. Tente novamente."); }
 }
 let refreshFlight: Promise<void> | null = null;
 let generation = 0;
