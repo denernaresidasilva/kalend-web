@@ -129,12 +129,12 @@ export function SaasAmendmentsPanel({ companyId, plans, currentPlanId }: {
         <p>{statuses[order.payment.status] ?? order.payment.status} · {date(order.startsAt)} a {date(order.endsAt)}</p>
         {order.payment.status === "APPROVED" && !order.activatedAt && <p>Pagamento recebido. A alteração aguarda revisão.</p>}
         {order.payment.refundedAmountCents > 0 && <p>Estorno {money(order.payment.refundedAmountCents)}</p>}
-        {order.cancellationRequestedAt && <p>Encerramento solicitado.</p>}
+        {order.cancellationRequestedAt && <p>{order.payment.status === "APPROVED" ? "Encerramento ao fim da vigência." : "Solicitação encerrada."}</p>}
         {url && <a href={url} target="_blank" rel="noopener noreferrer">Continuar pagamento</a>}
         {canCancel && <button type="button" disabled={busy} onClick={() => void write(async () => {
           await tenantApi(companyId, `/billing/amendments/${encodeURIComponent(order.id)}/cancel`, { method: "POST" });
           await load();
-        })}>Encerrar alteração</button>}
+        })}>{order.payment.status === "APPROVED" ? "Encerrar ao fim da vigência" : "Cancelar solicitação"}</button>}
       </li>;
     })}</ul>}
   </section>;
