@@ -40,6 +40,7 @@ function BookingForm({ companyId, userId, unitId, timezone, onConfirmed }: Scope
     const data = {
       customerId: fields.get("customerId"), serviceId,
       professionalId: fields.get("professionalId"), startsLocal: fields.get("startsLocal"),
+      ...(fields.get("renewAtCounter")==="on"?{renewAtCounter:true}:{}),
       customerAgreed: fields.get("customerAgreed") === "on",
     };
     const signature = JSON.stringify(data);
@@ -81,6 +82,7 @@ function BookingForm({ companyId, userId, unitId, timezone, onConfirmed }: Scope
       </select></label>
       <label>Início do agendamento<input name="startsLocal" type="datetime-local" required /></label>
       <p>Horário no fuso do estabelecimento ({timezone}).</p>
+      <label><input name="renewAtCounter" type="checkbox" />O cliente aceitou renovar o clube vencido no balcão antes do atendimento.</label>
       <label><input name="customerAgreed" type="checkbox" required />O cliente concordou com o agendamento e recebeu as informações sobre os termos e a privacidade.</label>
       <button className="k-button-primary" disabled={busy}>Confirmar agendamento interno</button>
     </form>}

@@ -109,7 +109,7 @@ function WalletCard({ wallet: w }: { wallet: PackageWallet }) {
         <p>
           Benefícios do clube: {(w.definition.discountBps ?? 0) / 100}% em
           serviços e {w.definition.loyaltyBonusPoints ?? 0} ponto(s)
-          adicional(is) por atendimento elegível. Renovação manual no PDV.
+          adicional(is) por atendimento elegível. Confira a renovação no painel de clubes.
         </p>
       )}
       {w.validFrom && new Date(w.validFrom) > new Date() && (
@@ -311,14 +311,14 @@ export function PackagesPanel({
                   }
                 >
                   <option value="PACKAGE">Pacote de sessões</option>
-                  <option value="CLUB">Clube com renovação manual</option>
+                  <option value="CLUB">Clube de serviços</option>
                 </select>
               </label>
               {kind === "CLUB" && (
                 <>
                   <p>
-                    A renovação é paga no PDV. Não existe cobrança recorrente
-                    externa habilitada. Benefícios antecipados ficam disponíveis
+                    Renovação pelo PDV ou, nos clubes mensais de teste, por cartão
+                    autorizado pelo cliente no Mercado Pago. Benefícios antecipados ficam disponíveis
                     somente no período correspondente.
                   </p>
                   <label>
@@ -604,7 +604,7 @@ export function PackagesPanel({
                 .join(" · ")}{" "}
               ·{" "}
               {d.kind === "CLUB"
-                ? `${d.cycleMonths} mês(es), renovação manual`
+                ? `${d.cycleMonths} mês(es) por ciclo`
                 : `${d.validityDays} dias`}{" "}
               · {d.active ? "Ativo" : "Desativado"}
             </p>
