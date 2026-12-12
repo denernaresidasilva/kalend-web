@@ -4,6 +4,11 @@ import { parseCommercialIssue, type CommercialIssue } from "./commercial-errors"
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL?.trim() || "").replace(/\/+$/, "");
 const actionMessages: Record<string, string> = {
   CHECKOUT_PLAN_CAPACITY_EXCEEDED: "O plano escolhido tem limites menores que o uso atual da empresa. Escolha um plano compatível ou ajuste os recursos ativos antes de pagar.",
+  SAAS_AMOUNT_BELOW_GATEWAY_MINIMUM: "O valor proporcional ficou abaixo do mínimo do provedor. Escolha outro adicional ou cote para o próximo ciclo.",
+  SAAS_TERM_TOO_CLOSE_TO_END: "O período pago está perto do fim. Aguarde o próximo ciclo para esta compra.",
+  SAAS_CHANGE_AT_PERIOD_END_REQUIRED: "Este plano deve ser contratado para o próximo período para preservar seus benefícios pagos.",
+  SAAS_AMENDMENT_ALREADY_PAID: "Já existe uma alteração paga deste tipo para este período.",
+  SAAS_PAID_CHANGE_REFUND_REQUIRED: "Este período foi pago. O cancelamento depende da confirmação de estorno.",
   CHECKOUT_PRICE_CHANGED: "O valor mudou. Revise o preço atualizado antes de continuar.",
   COMPANY_BILLING_ACCESS_REQUIRED: "A gestão da assinatura exige acesso a todas as unidades da empresa.",
   UNIT_ACCESS_CHANGED: "A política de unidades mudou. Recarregue antes de salvar.",

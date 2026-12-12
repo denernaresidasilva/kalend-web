@@ -5,6 +5,7 @@ import { getCommercialState } from "@/lib/commercial-state";
 import { useAuth } from "./auth-provider";
 import type { PendingCheckout, Regularization } from "@/lib/contracts";
 import { PlanCatalog } from "./plans/plan-catalog";
+import { SaasAmendmentsPanel } from "./plans/saas-amendments-panel";
 import { PlanFaq } from "./plans/plan-faq";
 import { selectPlanInterval } from "@/lib/plan-presentation";
 import { commercialStatuses, date, gatewayNames, money, safeHttpsUrl } from "@/lib/commercial";
@@ -111,6 +112,8 @@ export function RegularizationPanel({ companyId, state, recovery = false, plansO
         <button className="commercial-primary" disabled={!checkoutPlan || !provider || !provider.capabilities.checkout || !checkoutPriceAvailable}>{compactRecovery ? "Continuar para pagamento" : "Iniciar checkout"}</button></PaymentStep>}
       </fieldset></form>}
       </>}
+    {!plansOnly && !compactRecovery && !recovery && data && canManage &&
+      <SaasAmendmentsPanel key={companyId} companyId={companyId} plans={data.plans ?? []} currentPlanId={data.subscription?.planId} />}
     {!plansOnly && !compactRecovery && <PlanFaq />}{!plansOnly && !compactRecovery && data && canManage && !quote && !data.pendingCheckout && (data.plans ?? []).length > 0 && <section className="k-plans-final"><h2>Pronto para escolher?</h2><p>Revise o plano, o período e o meio de pagamento antes de continuar.</p><a className="k-link-button" href="#escolher-plano">Revisar escolha e continuar</a></section>}</>}{busy && <p role="status">Processando solicitação…</p>}{message && <p className="commercial-notice" role="status">{message}</p>}
   </div>;
 }

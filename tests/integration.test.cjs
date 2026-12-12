@@ -664,3 +664,39 @@ test('mobile checkout refreshes on app resume and browser page restoration', asy
   assert.deepEqual(refreshes, [true, true]);
   assert.equal(handlers.size, 0);
 });
+
+test('SaaS addon checkout sends the quoted price and a stable intent key', async () => {
+  const calls = [];
+  const state = {
+    canPurchase: true, canChangePlan: true,
+    offers: [{ id: 'addon', name: 'Profissional adicional', unitPriceCents: 1500, maxQuantity: 4, billingInterval: 'MONTHLY' }],
+    orders: [],
+  };
+  const h = harness('components/plans/saas-amendments-panel.tsx', 'SaasAmendmentsPanel', {
+    '@/lib/api': {
+      jsonBody: value => ({ body: JSON.stringify(value) }),
+      tenantApi: async (companyId, path, init) => {
+        calls.push({ companyId, path, init });
+        if (path.endsWith('/quote')) return { name: 'Profissional adicional', startsAt: '2026-12-12',
+          endsAt: '2027-01-01', debitCents: 890, creditCents: 0, amountCents: 890 };
+        return state;
+      },
+    },
+  });
+  h.state[0] = state;
+  const props = { companyId: 'company', plans: [] };
+  const form = h.render(props);
+  nodes(form, n => n.type === 'select')[0].props.onChange({ target: { value: 'addon' } });
+  button(h.render(props), 'Cotar adicional').props.onClick();
+  await new Promise(resolve => setImmediate(resolve));
+  const preview = h.render(props);
+  assert.match(textOf(preview), /8,90/);
+  button(preview, 'Confirmar e gerar checkout').props.onClick();
+  await new Promise(resolve => setImmediate(resolve));
+  const charge = calls.find(call => call.path.endsWith('/checkout'));
+  assert.equal(charge.companyId, 'company');
+  assert.deepEqual(JSON.parse(charge.init.body), {
+    kind: 'ADDON', offerId: 'addon', quantity: 1,
+    expectedAmountCents: 890, idempotencyKey: 'operation-id',
+  });
+});
