@@ -132,7 +132,7 @@ export function ClientServiceGatewaySettings({
         result.credentials === "VALIDATED_READ_ONLY" &&
           result.webhook === "CONFIGURED_UNVERIFIED" &&
           !result.externalChargeCreated
-          ? "Credencial válida em consulta sem cobrança. Webhook segue sem validação e a recorrência permanece desabilitada."
+          ? "Credencial válida em consulta sem cobrança. Webhook segue sem validação até receber um evento assinado."
           : "A validação não comprovou todos os requisitos da integração.",
       );
     } catch (cause) {
@@ -147,8 +147,7 @@ export function ClientServiceGatewaySettings({
       <summary>Gateway das mensalidades de serviços</summary>
       <p>
         Esta conexão pertence a esta empresa e é separada do faturamento SaaS do
-        KALEND. Cartão, cobrança recorrente e liberação automática de créditos
-        ainda não estão habilitados.
+        KALEND. A recorrência no cartão está restrita ao sandbox. Configure os eventos de assinatura e pagamento autorizado no Mercado Pago para o caminho <code>/webhooks/client-services/{companyId}</code> da API.
       </p>
       {error && <Alert tone="danger">{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
