@@ -42,6 +42,7 @@ export function RegularizationPanel({ companyId, state, recovery = false, plansO
     finally { setLoading(false); }
   }, [companyId, userId]);
   useEffect(() => { const refresh = () => { if (!operation.current) void load(); }; const timer = setTimeout(() => void load(false), 0); window.addEventListener("focus", refresh); return () => { clearTimeout(timer); window.removeEventListener("focus", refresh); }; }, [load]);
+  const canManage = data?.billingManagementAllowed !== false;
   const quote = data?.recoveryQuote;
   const plan = data?.plans?.find(p => p.id === planId);
   const checkoutPlan = quote?.planId ?? plan?.id;
@@ -54,7 +55,7 @@ export function RegularizationPanel({ companyId, state, recovery = false, plansO
   const checkoutPriceAvailable = typeof selectedPrice === "number" && selectedPrice > 0;
   async function checkout(event: FormEvent) {
     event.preventDefault();
-    if (operation.current || !checkoutPlan || !provider?.capabilities.checkout || data?.pendingCheckout || !checkoutPriceAvailable) return;
+    if (!canManage || operation.current || !checkoutPlan || !provider?.capabilities.checkout || data?.pendingCheckout || !checkoutPriceAvailable) return;
     if (checkoutRecurring && !provider.capabilities.recurring) return;
     operation.current = true; setBusy(true); setError(""); setMessage("");
     const signature = JSON.stringify([companyId, checkoutPlan, checkoutInterval, checkoutGateway, checkoutRecurring, provider.environment, quote?.amountCents]);
@@ -70,7 +71,7 @@ export function RegularizationPanel({ companyId, state, recovery = false, plansO
     } finally { setTaxId(""); operation.current = false; setBusy(false); }
   }
   async function cancel() {
-    if (operation.current || !data?.subscription || !window.confirm("Cancelar a assinatura imediatamente? O acesso comercial poderá ser encerrado. Esta ação não solicita estorno.")) return;
+    if (!canManage || operation.current || !data?.subscription || !window.confirm("Cancelar a assinatura imediatamente? O acesso comercial poderá ser encerrado. Esta ação não solicita estorno.")) return;
     operation.current = true; setBusy(true); setError(""); setMessage("");
     try { await tenantApi(companyId, `/billing/subscriptions/${encodeURIComponent(data.subscription.id)}/cancel`, { method: "POST", ...jsonBody({ atPeriodEnd: false }) }); await load(); setMessage("Solicitação de cancelamento concluída. Confira o estado atualizado."); }
     catch (err) { const failure = (err as Error).message; await load(); setError(failure); }
@@ -80,9 +81,9 @@ export function RegularizationPanel({ companyId, state, recovery = false, plansO
     {loading && !state ? <div role="status" className="commercial-skeleton">Carregando assinatura e planos…</div> : <>
       {error && <div className="commercial-notice" role="alert"><p>{error}</p><button disabled={busy} onClick={() => void load()}>Tentar novamente</button></div>}
       {data && <>{!plansOnly && !compactRecovery && <section className="commercial-panel"><h2>{commercialStatuses[data.financial.status ?? "NO_SUBSCRIPTION"] ?? data.financial.status ?? "Sem assinatura"}</h2><p>{!data.financial.requiresAction && !data.trial.expired ? "Acesso comercial permitido pela assinatura." : data.trial.expired ? "Seu período de teste terminou. Escolha um plano para regularizar a assinatura." : "Sua assinatura precisa de regularização para liberar o acesso comercial."}</p><p>Sua sessão permanece autenticada.</p>
-        {data.subscription && <><dl className="commercial-details"><div><dt>Plano atual</dt><dd>{data.subscription.planName}</dd></div><div><dt>Intervalo</dt><dd>{data.subscription.billingInterval === "YEARLY" ? "Anual" : "Mensal"}</dd></div><div><dt>Fim do trial</dt><dd>{date(data.subscription.trialEndsAt)}</dd></div><div><dt>Fim do período</dt><dd>{date(data.subscription.currentPeriodEnd)}</dd></div>{data.subscription.graceEndsAt && <div><dt>Fim do período de graça</dt><dd>{date(data.subscription.graceEndsAt)}</dd></div>}<div><dt>Cancelamento ao fim do período</dt><dd>{data.subscription.cancelAtPeriodEnd ? "Solicitado" : "Não solicitado"}</dd></div></dl>{!recovery && data.subscription.status !== "CANCELED" && <button disabled={busy} onClick={() => void cancel()}>Cancelar assinatura imediatamente</button>}</>}
+        {data.subscription && <><dl className="commercial-details"><div><dt>Plano atual</dt><dd>{data.subscription.planName}</dd></div><div><dt>Intervalo</dt><dd>{data.subscription.billingInterval === "YEARLY" ? "Anual" : "Mensal"}</dd></div><div><dt>Fim do trial</dt><dd>{date(data.subscription.trialEndsAt)}</dd></div><div><dt>Fim do período</dt><dd>{date(data.subscription.currentPeriodEnd)}</dd></div>{data.subscription.graceEndsAt && <div><dt>Fim do período de graça</dt><dd>{date(data.subscription.graceEndsAt)}</dd></div>}<div><dt>Cancelamento ao fim do período</dt><dd>{data.subscription.cancelAtPeriodEnd ? "Solicitado" : "Não solicitado"}</dd></div></dl>{canManage && !recovery && data.subscription.status !== "CANCELED" && <button disabled={busy} onClick={() => void cancel()}>Cancelar assinatura imediatamente</button>}</>}
       </section>}
-      {data.pendingCheckout ? <PendingPayment payment={data.pendingCheckout} compact={compactRecovery} /> : <form id="escolher-plano" className="commercial-panel commercial-form" onSubmit={checkout}>{!plansOnly && !compactRecovery && <><h2>{quote ? "Regularizar assinatura" : "Escolher um plano"}</h2>{!quote && <p>Confira os recursos e valores disponíveis. As condições finais serão apresentadas antes de iniciar o pagamento.</p>}</>}{compactRecovery && <h2>{quote ? "Regularizar assinatura" : "Escolha seu plano"}</h2>}<fieldset disabled={busy}>
+      {!canManage ? <p>Solicite a gestão da assinatura a uma pessoa com acesso a todas as unidades da empresa.</p> : data.pendingCheckout ? <PendingPayment payment={data.pendingCheckout} compact={compactRecovery} /> : <form id="escolher-plano" className="commercial-panel commercial-form" onSubmit={checkout}>{!plansOnly && !compactRecovery && <><h2>{quote ? "Regularizar assinatura" : "Escolher um plano"}</h2>{!quote && <p>Confira os recursos e valores disponíveis. As condições finais serão apresentadas antes de iniciar o pagamento.</p>}</>}{compactRecovery && <h2>{quote ? "Regularizar assinatura" : "Escolha seu plano"}</h2>}<fieldset disabled={busy}>
         {quote ? <p>{quote.planName ?? data.subscription?.planName ?? "Plano contratado"} · {quote.billingInterval === "YEARLY" ? "Anual" : "Mensal"} · {gatewayNames[quote.provider]}</p> : <PlanCatalog compact={compactRecovery} plans={(data.plans ?? [])} interval={interval} onInterval={setInterval} selectedId={planId} disabled={busy} onSelect={p => { setPlanId(p.id); setInterval(selectPlanInterval(p, interval)); }} />}
         {(!compactRecovery || checkoutPlan) && <PaymentStep compact={compactRecovery}>{compactRecovery && plan && <h3>Plano selecionado: {plan.name}</h3>}{!quote && <label>Meio de pagamento<select value={gateway} onChange={e => { setGateway(e.target.value); setRecurring(false); setTaxId(""); }} required><option value="">Selecione um provedor</option>{(data.gateways ?? []).filter(g => g.capabilities.checkout).map(g => <option key={g.provider} value={g.provider}>{gatewayNames[g.provider]}{!plansOnly && !compactRecovery ? ` · ${g.environment === "SANDBOX" ? "Sandbox" : "Produção"}` : ""}</option>)}</select></label>}
         {quote && !provider?.capabilities.checkout ? <p>O provedor do contrato está indisponível para regularização no momento.</p> : !(data.gateways ?? []).length && <p>Nenhum provedor habilitado para pagamento no momento.</p>}
@@ -93,6 +94,6 @@ export function RegularizationPanel({ companyId, state, recovery = false, plansO
         <button className="commercial-primary" disabled={!checkoutPlan || !provider || !provider.capabilities.checkout || !checkoutPriceAvailable}>{compactRecovery ? "Continuar para pagamento" : "Iniciar checkout"}</button></PaymentStep>}
       </fieldset></form>}
       </>}
-    {!plansOnly && !compactRecovery && <PlanFaq />}{!plansOnly && !compactRecovery && data && !quote && !data.pendingCheckout && (data.plans ?? []).length > 0 && <section className="k-plans-final"><h2>Pronto para escolher?</h2><p>Revise o plano, o período e o meio de pagamento antes de continuar.</p><a className="k-link-button" href="#escolher-plano">Revisar escolha e continuar</a></section>}</>}{busy && <p role="status">Processando solicitação…</p>}{message && <p className="commercial-notice" role="status">{message}</p>}
+    {!plansOnly && !compactRecovery && <PlanFaq />}{!plansOnly && !compactRecovery && data && canManage && !quote && !data.pendingCheckout && (data.plans ?? []).length > 0 && <section className="k-plans-final"><h2>Pronto para escolher?</h2><p>Revise o plano, o período e o meio de pagamento antes de continuar.</p><a className="k-link-button" href="#escolher-plano">Revisar escolha e continuar</a></section>}</>}{busy && <p role="status">Processando solicitação…</p>}{message && <p className="commercial-notice" role="status">{message}</p>}
   </div>;
 }

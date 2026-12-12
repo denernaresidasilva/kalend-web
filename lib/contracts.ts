@@ -52,6 +52,7 @@ export type PendingCheckout = {
 export type Regularization = {
   serverNow: string;
   accessAllowed?: boolean;
+  billingManagementAllowed?: boolean;
   accessStatus?: "TRIAL_ACTIVE" | "TRIAL_EXPIRING" | "TRIAL_EXPIRED" | "ACTIVE" | "PAST_DUE" | "SUSPENDED" | "CANCELED" | "EXPIRED" | "NO_SUBSCRIPTION" | "NOT_APPLICABLE";
   revalidateAfterMs?: number;
   trial: { active: boolean; endsAt: string | null; remainingDays: number; expired: boolean };

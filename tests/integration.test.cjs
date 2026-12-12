@@ -592,3 +592,12 @@ test('contract recovery sends the displayed amount and locks the original plan a
     idempotencyKey: 'operation-id', recurring: false, expectedAmountCents: 7900,
   });
 });
+
+test('branch staff can see the subscription but cannot open commercial actions', () => {
+  const state = { ...regularizationFixture(), billingManagementAllowed: false };
+  const h = harness('components/regularization-panel.tsx', 'RegularizationPanel', { '@/lib/api': {} });
+  const tree = h.render({ companyId: 'company', state });
+  assert.match(textOf(tree), /Solicite a gestão da assinatura/);
+  assert.doesNotMatch(textOf(tree), /Cancelar assinatura imediatamente|Iniciar checkout|Revisar escolha e continuar/);
+  assert.equal(nodes(tree, n => n.type === 'form').length, 0);
+});
