@@ -566,3 +566,29 @@ test('unit denial and context changes never invalidate the company commercial ga
  await assert.rejects(tenant.api.api('/operations/board'),e=>e.status===403);
  assert.deepEqual(tenant.events,['kalend:tenant-changed']);
 });
+
+test('contract recovery sends the displayed amount and locks the original plan and provider', async () => {
+  const quote = {
+    planId: 'retired-plan', planName: 'Plano contratado', amountCents: 7900,
+    billingInterval: 'MONTHLY', provider: 'STRIPE', environment: 'SANDBOX',
+  };
+  const state = { ...regularizationFixture(), pendingCheckout: null, recoveryQuote: quote };
+  const calls = [];
+  const h = harness('components/regularization-panel.tsx', 'RegularizationPanel', {
+    '@/lib/api': {
+      jsonBody: value => ({ body: JSON.stringify(value) }),
+      tenantApi: async (_company, path, init) => { calls.push({ path, init }); return state; },
+    },
+  });
+  const props = { companyId: 'company', state, recovery: true };
+  const tree = h.render(props);
+  assert.match(textOf(tree), /Plano contratado/);
+  assert.match(textOf(tree), /79,00/);
+  assert.equal(nodes(tree, n => n.type === 'select').length, 0);
+  assert.equal(input(tree, 'checkbox').length, 0);
+  await nodes(tree, n => n.type === 'form')[0].props.onSubmit({ preventDefault() {} });
+  assert.deepEqual(JSON.parse(calls.find(c => c.path === '/billing/checkout').init.body), {
+    planId: 'retired-plan', billingInterval: 'MONTHLY', gateway: 'STRIPE',
+    idempotencyKey: 'operation-id', recurring: false, expectedAmountCents: 7900,
+  });
+});

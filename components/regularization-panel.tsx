@@ -42,20 +42,25 @@ export function RegularizationPanel({ companyId, state, recovery = false, plansO
     finally { setLoading(false); }
   }, [companyId, userId]);
   useEffect(() => { const refresh = () => { if (!operation.current) void load(); }; const timer = setTimeout(() => void load(false), 0); window.addEventListener("focus", refresh); return () => { clearTimeout(timer); window.removeEventListener("focus", refresh); }; }, [load]);
+  const quote = data?.recoveryQuote;
   const plan = data?.plans?.find(p => p.id === planId);
-  const provider = data?.gateways?.find(g => g.provider === gateway);
-  const selectedPrice = plan ? interval === "YEARLY" ? plan.yearlyPriceCents : plan.monthlyPriceCents : null;
+  const checkoutPlan = quote?.planId ?? plan?.id;
+  const checkoutInterval = quote?.billingInterval ?? interval;
+  const checkoutGateway = quote?.provider ?? gateway;
+  const checkoutRecurring = !quote && recurring;
+  const provider = data?.gateways?.find(g =>
+    g.provider === checkoutGateway && (!quote || quote.environment === g.environment));
+  const selectedPrice = quote?.amountCents ?? (plan ? interval === "YEARLY" ? plan.yearlyPriceCents : plan.monthlyPriceCents : null);
   const checkoutPriceAvailable = typeof selectedPrice === "number" && selectedPrice > 0;
   async function checkout(event: FormEvent) {
     event.preventDefault();
-    if (operation.current || !plan || !provider || data?.pendingCheckout || !checkoutPriceAvailable) return;
-    if (interval === "YEARLY" && plan.yearlyPriceCents === null) return;
-    if (recurring && !provider.capabilities.recurring) return;
+    if (operation.current || !checkoutPlan || !provider?.capabilities.checkout || data?.pendingCheckout || !checkoutPriceAvailable) return;
+    if (checkoutRecurring && !provider.capabilities.recurring) return;
     operation.current = true; setBusy(true); setError(""); setMessage("");
-    const signature = JSON.stringify([companyId, planId, interval, gateway, recurring, provider.environment]);
+    const signature = JSON.stringify([companyId, checkoutPlan, checkoutInterval, checkoutGateway, checkoutRecurring, provider.environment, quote?.amountCents]);
     if (attempt.current?.signature !== signature) attempt.current = { signature, key: crypto.randomUUID() };
     try {
-      await tenantApi(companyId, "/billing/checkout", { method: "POST", ...jsonBody({ planId, billingInterval: interval, gateway, idempotencyKey: attempt.current.key, recurring, ...(gateway === "ASAAS" ? { taxId: taxId.replace(/\D/g, "") } : {}) }) });
+      await tenantApi(companyId, "/billing/checkout", { method: "POST", ...jsonBody({ planId: checkoutPlan, billingInterval: checkoutInterval, gateway: checkoutGateway, idempotencyKey: attempt.current.key, recurring: checkoutRecurring, ...(quote ? { expectedAmountCents: quote.amountCents } : {}), ...(checkoutGateway === "ASAAS" ? { taxId: taxId.replace(/\D/g, "") } : {}) }) });
       setMessage("Solicitação de checkout recebida. Confira o pagamento pendente abaixo.");
       await load();
     } catch (err) {
@@ -77,17 +82,17 @@ export function RegularizationPanel({ companyId, state, recovery = false, plansO
       {data && <>{!plansOnly && !compactRecovery && <section className="commercial-panel"><h2>{commercialStatuses[data.financial.status ?? "NO_SUBSCRIPTION"] ?? data.financial.status ?? "Sem assinatura"}</h2><p>{!data.financial.requiresAction && !data.trial.expired ? "Acesso comercial permitido pela assinatura." : data.trial.expired ? "Seu período de teste terminou. Escolha um plano para regularizar a assinatura." : "Sua assinatura precisa de regularização para liberar o acesso comercial."}</p><p>Sua sessão permanece autenticada.</p>
         {data.subscription && <><dl className="commercial-details"><div><dt>Plano atual</dt><dd>{data.subscription.planName}</dd></div><div><dt>Intervalo</dt><dd>{data.subscription.billingInterval === "YEARLY" ? "Anual" : "Mensal"}</dd></div><div><dt>Fim do trial</dt><dd>{date(data.subscription.trialEndsAt)}</dd></div><div><dt>Fim do período</dt><dd>{date(data.subscription.currentPeriodEnd)}</dd></div>{data.subscription.graceEndsAt && <div><dt>Fim do período de graça</dt><dd>{date(data.subscription.graceEndsAt)}</dd></div>}<div><dt>Cancelamento ao fim do período</dt><dd>{data.subscription.cancelAtPeriodEnd ? "Solicitado" : "Não solicitado"}</dd></div></dl>{!recovery && data.subscription.status !== "CANCELED" && <button disabled={busy} onClick={() => void cancel()}>Cancelar assinatura imediatamente</button>}</>}
       </section>}
-      {data.pendingCheckout ? <PendingPayment payment={data.pendingCheckout} compact={compactRecovery} /> : <form id="escolher-plano" className="commercial-panel commercial-form" onSubmit={checkout}>{!plansOnly && !compactRecovery && <><h2>Escolher um plano</h2><p>Confira os recursos e valores disponíveis. As condições finais serão apresentadas antes de iniciar o pagamento.</p></>}{compactRecovery && <h2>Escolha seu plano</h2>}<fieldset disabled={busy}>
-        <PlanCatalog compact={compactRecovery} plans={(data.plans ?? [])} interval={interval} onInterval={setInterval} selectedId={planId} disabled={busy} onSelect={p => { setPlanId(p.id); setInterval(selectPlanInterval(p, interval)); }} />
-        {(!compactRecovery || plan) && <PaymentStep compact={compactRecovery}>{compactRecovery && plan && <h3>Plano selecionado: {plan.name}</h3>}<label>Meio de pagamento<select value={gateway} onChange={e => { setGateway(e.target.value); setRecurring(false); setTaxId(""); }} required><option value="">Selecione um provedor</option>{(data.gateways ?? []).filter(g => g.capabilities.checkout).map(g => <option key={g.provider} value={g.provider}>{gatewayNames[g.provider]}{!plansOnly && !compactRecovery ? ` · ${g.environment === "SANDBOX" ? "Sandbox" : "Produção"}` : ""}</option>)}</select></label>
-        {!(data.gateways ?? []).length && <p>Nenhum provedor habilitado para pagamento no momento.</p>}
+      {data.pendingCheckout ? <PendingPayment payment={data.pendingCheckout} compact={compactRecovery} /> : <form id="escolher-plano" className="commercial-panel commercial-form" onSubmit={checkout}>{!plansOnly && !compactRecovery && <><h2>{quote ? "Regularizar assinatura" : "Escolher um plano"}</h2>{!quote && <p>Confira os recursos e valores disponíveis. As condições finais serão apresentadas antes de iniciar o pagamento.</p>}</>}{compactRecovery && <h2>{quote ? "Regularizar assinatura" : "Escolha seu plano"}</h2>}<fieldset disabled={busy}>
+        {quote ? <p>{quote.planName ?? data.subscription?.planName ?? "Plano contratado"} · {quote.billingInterval === "YEARLY" ? "Anual" : "Mensal"} · {gatewayNames[quote.provider]}</p> : <PlanCatalog compact={compactRecovery} plans={(data.plans ?? [])} interval={interval} onInterval={setInterval} selectedId={planId} disabled={busy} onSelect={p => { setPlanId(p.id); setInterval(selectPlanInterval(p, interval)); }} />}
+        {(!compactRecovery || checkoutPlan) && <PaymentStep compact={compactRecovery}>{compactRecovery && plan && <h3>Plano selecionado: {plan.name}</h3>}{!quote && <label>Meio de pagamento<select value={gateway} onChange={e => { setGateway(e.target.value); setRecurring(false); setTaxId(""); }} required><option value="">Selecione um provedor</option>{(data.gateways ?? []).filter(g => g.capabilities.checkout).map(g => <option key={g.provider} value={g.provider}>{gatewayNames[g.provider]}{!plansOnly && !compactRecovery ? ` · ${g.environment === "SANDBOX" ? "Sandbox" : "Produção"}` : ""}</option>)}</select></label>}
+        {quote && !provider?.capabilities.checkout ? <p>O provedor do contrato está indisponível para regularização no momento.</p> : !(data.gateways ?? []).length && <p>Nenhum provedor habilitado para pagamento no momento.</p>}
         {provider?.capabilities.limitation && <p className="commercial-notice">{provider.capabilities.limitation}</p>}
-        {provider?.capabilities.recurring && <label className="commercial-check"><input type="checkbox" checked={recurring} onChange={e => setRecurring(e.target.checked)} />Pagamento recorrente</label>}
-        {gateway === "ASAAS" && <label>CPF ou CNPJ do pagador<input required inputMode="numeric" autoComplete="off" maxLength={18} value={taxId} onChange={e => setTaxId(e.target.value)} /><small>Enviado apenas para iniciar esta cobrança.</small></label>}
-        {plan && <p>{checkoutPriceAvailable ? <>Total selecionado: {money(selectedPrice!)}.{!compactRecovery && " O backend valida o valor ao criar a compra."}</> : "Preço não configurado para este intervalo."}</p>}
-        <button className="commercial-primary" disabled={!plan || !provider || !provider.capabilities.checkout || !checkoutPriceAvailable}>{compactRecovery ? "Continuar para pagamento" : "Iniciar checkout"}</button></PaymentStep>}
+        {!quote && provider?.capabilities.recurring && <label className="commercial-check"><input type="checkbox" checked={recurring} onChange={e => setRecurring(e.target.checked)} />Pagamento recorrente</label>}
+        {checkoutGateway === "ASAAS" && <label>CPF ou CNPJ do pagador<input required inputMode="numeric" autoComplete="off" maxLength={18} value={taxId} onChange={e => setTaxId(e.target.value)} /><small>Enviado apenas para iniciar esta cobrança.</small></label>}
+        {checkoutPlan && <p>{checkoutPriceAvailable ? <>Total selecionado: {money(selectedPrice!)}.{!compactRecovery && " O backend valida o valor ao criar a compra."}</> : "Preço não configurado para este intervalo."}</p>}
+        <button className="commercial-primary" disabled={!checkoutPlan || !provider || !provider.capabilities.checkout || !checkoutPriceAvailable}>{compactRecovery ? "Continuar para pagamento" : "Iniciar checkout"}</button></PaymentStep>}
       </fieldset></form>}
       </>}
-    {!plansOnly && !compactRecovery && <PlanFaq />}{!plansOnly && !compactRecovery && data && !data.pendingCheckout && (data.plans ?? []).length > 0 && <section className="k-plans-final"><h2>Pronto para escolher?</h2><p>Revise o plano, o período e o meio de pagamento antes de continuar.</p><a className="k-link-button" href="#escolher-plano">Revisar escolha e continuar</a></section>}</>}{busy && <p role="status">Processando solicitação…</p>}{message && <p className="commercial-notice" role="status">{message}</p>}
+    {!plansOnly && !compactRecovery && <PlanFaq />}{!plansOnly && !compactRecovery && data && !quote && !data.pendingCheckout && (data.plans ?? []).length > 0 && <section className="k-plans-final"><h2>Pronto para escolher?</h2><p>Revise o plano, o período e o meio de pagamento antes de continuar.</p><a className="k-link-button" href="#escolher-plano">Revisar escolha e continuar</a></section>}</>}{busy && <p role="status">Processando solicitação…</p>}{message && <p className="commercial-notice" role="status">{message}</p>}
   </div>;
 }

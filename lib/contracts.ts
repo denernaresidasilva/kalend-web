@@ -66,6 +66,11 @@ export type Regularization = {
   plans?: PublicPlan[];
   gateways?: Array<{ provider: Gateway["gateway"]; environment: Gateway["environment"]; capabilities: Capabilities }>;
   pendingCheckout?: PendingCheckout | null;
+  recoveryQuote?: {
+    planId: string; planName: string | null; amountCents: number;
+    billingInterval: "MONTHLY" | "YEARLY";
+    provider: Gateway["gateway"]; environment: Gateway["environment"];
+  } | null;
 };
 export type SubscriptionDetail = {
   id: string; status: string; billingInterval: string; gateway: string; environment: string | null;
