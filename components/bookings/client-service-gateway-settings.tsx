@@ -11,7 +11,7 @@ type GatewayStatus = {
   webhookSecretConfigured: boolean;
   status: string;
   lastValidatedAt: string | null;
-  recurringEnabled: false;
+  recurringEnabled: boolean;
   limitation: string;
 };
 
@@ -157,6 +157,7 @@ export function ClientServiceGatewaySettings({
           {statusLabel[state.status] ?? state.status}
           {state.configured ? " · credencial salva" : " · credencial ausente"}
           {state.webhookSecretConfigured ? " · segredo de webhook salvo" : ""}
+          {state.recurringEnabled ? " · checkout de teste habilitado" : ""}
         </p>
       )}
       <form className="k-ops-form" onSubmit={save}>

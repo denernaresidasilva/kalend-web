@@ -29,7 +29,12 @@ type Enrollment = {
     endsAt: string;
     status: string;
     paidAt: string | null;
-    payments?: { channel: string; amountCents: number; status: string }[];
+    payments?: {
+      channel: string;
+      amountCents: number;
+      refundedCents?: number;
+      status: string;
+    }[];
   }>;
   events: Array<{ type: string; reason: string; createdAt: string }>;
 };
@@ -83,13 +88,14 @@ export function ClientSubscriptionsPanel({
       channel: string;
       status: string;
       _count: { _all: number };
-      _sum: { amountCents: number };
+      _sum: { amountCents: number; refundedCents?: number };
     }[];
   };
   const [offers, setOffers] = useState<Offer[]>([]);
   const [report, setReport] = useState<Report | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const panel = useRef<HTMLDetailsElement>(null);
+  const [loadError, setLoadError] = useState("");
   const [rows, setRows] = useState<Enrollment[]>([]),
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
@@ -148,12 +154,12 @@ export function ClientSubscriptionsPanel({
             )
           )
             dialog.current?.showModal?.();
-          setError("");
+          setLoadError("");
         }
       })
       .catch((e) => {
         if (live)
-          setError(
+          setLoadError(
             e instanceof Error ? e.message : "Falha ao carregar clubes.",
           );
       });
@@ -186,7 +192,11 @@ export function ClientSubscriptionsPanel({
         )
           throw Error("Destino de pagamento inválido.");
         window.location.assign(url.href);
-      } else
+      } else if (path.endsWith("/sync-card"))
+        setNotice(
+          "Consulta concluída. Confira a situação dos ciclos no histórico.",
+        );
+      else
         setNotice(
           "Cobrança automática cancelada. Para trocar o cartão, autorize uma nova renovação. O período pago foi preservado.",
         );
@@ -315,6 +325,12 @@ export function ClientSubscriptionsPanel({
                 {p.channel === "PDV" ? "PDV" : "Cartão de teste"} ·{" "}
                 {labels[p.status] ?? p.status} · {p._count._all} ·{" "}
                 {money(p._sum.amountCents)}
+                {p._sum.refundedCents
+                  ? " · estornos " +
+                    money(p._sum.refundedCents) +
+                    " · saldo " +
+                    money(p._sum.amountCents - p._sum.refundedCents)
+                  : ""}
               </p>
             ))}
             <small>
@@ -334,6 +350,7 @@ export function ClientSubscriptionsPanel({
                 {checkout("offers/" + o.id + "/checkout", o.product.priceCents)}
               </article>
             ))}
+        {loadError && <Alert tone="danger">{loadError}</Alert>}
         {error && <Alert tone="danger">{error}</Alert>}
         {notice && <Alert tone="success">{notice}</Alert>}
         {rows.length === 0 && <p>Nenhum clube encontrado.</p>}
@@ -383,6 +400,16 @@ export function ClientSubscriptionsPanel({
                 (!agreement || agreement.status === "PENDING") &&
                 checkout(r.id + "/checkout", r.definition.product.priceCents)}
               {(manager || own) && agreement && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  className="k-button-secondary"
+                  onClick={() => void card(r.id + "/sync-card")}
+                >
+                  Consultar pagamentos no Mercado Pago
+                </button>
+              )}
+              {(manager || own) && agreement && (
                 <form
                   className="k-ops-form"
                   onSubmit={(e) => {
@@ -417,6 +444,9 @@ export function ClientSubscriptionsPanel({
                           : "Mercado Pago (teste)"}{" "}
                         · {labels[p.status] ?? p.status} ·{" "}
                         {money(p.amountCents)}
+                        {p.refundedCents
+                          ? " · estorno de " + money(p.refundedCents)
+                          : ""}
                       </span>
                     ))}
                     {c.paidAt ? " · pagamento em " + date(c.paidAt) : ""}
