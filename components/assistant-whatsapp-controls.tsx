@@ -9,6 +9,7 @@ type Action = "EXCLUDE" | "ALLOW" | "TAKE_OVER" | "RESUME";
 type Controls = {
   routed: boolean;
   routedUnit: string | null;
+  professionalApproval: boolean;
   contacts: Array<{ id: string; phone: string; excluded: boolean; human: boolean; assigneeId: string | null }>;
 };
 
@@ -48,6 +49,11 @@ export function AssistantWhatsAppControls({ companyId, userId, unitId, owner }: 
     {state && <>
       <p>{state.routed ? "Esta unidade recebe as conversas da conexão da empresa." :
         state.routedUnit ? `A conexão atende a unidade ${state.routedUnit}.` : "A conexão não tem uma unidade ativa vinculada."}</p>
+      {owner && !unitId && <label><input type="checkbox" checked={state.professionalApproval} disabled={busy}
+        onChange={event => {
+          const enabled = event.target.checked;
+          void run(async () => { await api("/professional-approval", { enabled }); await load(); });
+        }} /> Permitir que a profissional atribuída decida seus pedidos da IA</label>}
       <form className="k-ops-form" onSubmit={event => { event.preventDefault(); void run(() => load()); }}>
         <label>Pesquisar telefone<input type="tel" value={query} onChange={event => setQuery(event.target.value)} /></label>
         <button disabled={busy}>Pesquisar</button>
