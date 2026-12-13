@@ -44,6 +44,8 @@ export type PublicPlan = {
   isFeatured: boolean; displayOrder: number; isActive: boolean; isPublic: boolean;
   maxProfessionals: number | null; maxClients: number | null; maxUnits: number | null; maxMessages: number | null;
   features: Array<{ id: string; code: string; name: string; enabled: boolean }>;
+  trialOffer?: { id: string; name: string } | null;
+  addonOffers?: Array<{ id: string; name: string; billingInterval: "MONTHLY" | "YEARLY"; unitPriceCents: number; maxQuantity: number }>;
 };
 export type PendingCheckout = {
   id: string; planId: string | null; gateway: string; billingInterval: "MONTHLY" | "YEARLY";
@@ -55,6 +57,9 @@ export type Regularization = {
   billingManagementAllowed?: boolean;
   accessStatus?: "TRIAL_ACTIVE" | "TRIAL_EXPIRING" | "TRIAL_EXPIRED" | "ACTIVE" | "PAST_DUE" | "SUSPENDED" | "CANCELED" | "EXPIRED" | "NO_SUBSCRIPTION" | "NOT_APPLICABLE";
   revalidateAfterMs?: number;
+  recommendedPlanId?: string | null;
+  trialEndAction?: "EXPIRE" | "OFFER_CHECKOUT" | null;
+  checkoutTarget?: "/conta/planos" | "/conta/regularizar" | null;
   trial: { active: boolean; endsAt: string | null; remainingDays: number; expired: boolean };
   financial: { requiresAction: boolean; status: string | null; paymentStatus?: string | null };
   context: { companyId?: string; role: AuthMe["memberships"][number]["role"] | null; systemRole?: AuthMe["systemRole"]; commercialApplicable?: boolean };

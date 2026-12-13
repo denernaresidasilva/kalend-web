@@ -67,9 +67,9 @@ test('pre-paint theme bootstrap follows OS changes, manual preference and other 
 
 test('navigation activates exactly the relevant destination including descendants', () => {
   const { navigation, activeDestination } = load('components/super-admin/navigation.ts');
-  assert.equal(navigation.flatMap(group => group.items).length,10);
+  assert.equal(navigation.flatMap(group => group.items).length,12);
   assert.equal(navigation.flatMap(group=>group.items).find(item=>item.href==='/super-admin/auditoria')?.label,'Auditoria');
-  for (const route of ['/super-admin/auditoria','/super-admin','/super-admin/empresas/nova','/super-admin/configuracoes/pagamentos/PAGBANK','/super-admin/planos/novo']) assert.equal(navigation.flatMap(group => group.items).filter(item => activeDestination(route,item.href)).length,1);
+  for (const route of ['/super-admin/paginas','/super-admin/logs','/super-admin/auditoria','/super-admin','/super-admin/empresas/nova','/super-admin/configuracoes/pagamentos/PAGBANK','/super-admin/planos/novo']) assert.equal(navigation.flatMap(group => group.items).filter(item => activeDestination(route,item.href)).length,1);
   const { Sidebar } = load('components/super-admin/sidebar.tsx', { 'next/link':link, 'next/navigation': { usePathname: () => '/super-admin/planos/novo' } });
   const tree = Sidebar({ mobile: true }); const active = nodes(tree,n => n.props['aria-current'] === 'page');
   assert.equal(active.length,1); assert.equal(active[0].props.href,'/super-admin/planos');
@@ -163,7 +163,7 @@ test('login destinations honor every role and keep Super Admin separate', async 
 test('public LP reloads the real catalog with no cookies or authentication refresh', async () => {
   const state = []; let index = 0; const calls = []; let data = [plan({ name:'Plano A',monthlyPriceCents:4900,isActive:true,isPublic:true })];
   const hooks = { ...React,useState:initial => { const i=index++; if (!(i in state)) state[i]=initial; return [state[i],value => state[i]=value]; },useCallback:fn => fn,useEffect() {} };
-  const { PublicPlans } = load('components/plans/public-plans.tsx', { react:hooks,'next/link':link,'@/lib/api':{ API_URL:'https://catalog.example' },'@/components/theme/theme-control':{ ThemeControl: () => null } }, { fetch: async (url,init) => { calls.push([url,init]); return { ok:true,json:async () => data }; } });
+  const { PublicPlans } = load('components/plans/public-plans.tsx', { react:hooks,'next/link':link,'@/lib/api':{ API_URL:'https://catalog.example' },'@/components/theme/theme-control':{ ThemeControl: () => null } }, { fetch: async (url,init) => { calls.push([url,init]); return { ok:true,json:async () => url.endsWith('/public/system-pages/sales') ? { visible:true } : data }; } });
   function render() { index=0; return PublicPlans(); }
   let tree=render(); await nodes(tree,n => n.type?.name === 'Button')[0].props.onClick(); await new Promise(resolve => setImmediate(resolve)); tree=render();
   let catalog=nodes(tree,n => n.type?.name === 'PlanCatalog')[0]; assert.equal(catalog.props.plans[0].monthlyPriceCents,4900);
@@ -172,7 +172,9 @@ test('public LP reloads the real catalog with no cookies or authentication refre
   assert.equal(catalog.props.plans.length,1); assert.equal(catalog.props.plans[0].monthlyPriceCents,7900);
   assert.equal(catalog.props.plans[0].yearlyPriceCents,79000); assert.equal(catalog.props.plans[0].isFeatured,false); assert.equal(catalog.props.plans[0].badge,'Novo badge');
   const html=renderToStaticMarkup(React.createElement(catalog.type,catalog.props)); assert.match(html,/79,00/); assert.match(html,/Novo badge/); assert.match(html,/Plano A/);
-  assert.equal(calls[0][0],'https://catalog.example/plans/public'); assert.equal(calls[0][1].credentials,'omit'); assert.equal(calls[0][1].cache,'no-store');
+  assert.equal(catalog.props.publicSignup,true);
+  assert.deepEqual([...new Set(calls.map(([url]) => url))].sort(), ['https://catalog.example/plans/public','https://catalog.example/public/system-pages/sales']);
+  assert.ok(calls.every(([, options]) => options.credentials === 'omit' && options.cache === 'no-store'));
 });
 
 test('shared header exposes avatar/account, icon action and real logout', () => {

@@ -1,20 +1,35 @@
 import type { Metadata } from "next";
+import { cache } from "react";
 import { LandingPage } from "@/components/landing/landing-page";
+import { API_URL } from "@/lib/api";
+import { salesDefaults, type SalesContent } from "@/lib/system-pages";
+import { notFound } from "next/navigation";
 
 const devBuild = (process.env.NEXT_PUBLIC_API_URL ?? "").includes("api-dev.");
+const getSales = cache(async (): Promise<{ visible: boolean; content: SalesContent | null }> => {
+  if (!API_URL) return { visible: true, content: null };
+  try {
+    const response = await fetch(`${API_URL}/public/system-pages/sales`, {
+      cache: "no-store", signal: AbortSignal.timeout(2500),
+    });
+    if (response.ok) return await response.json();
+  } catch { /* Avoid exposing a stale page after an outage or unpublication. */ }
+  return { visible: false, content: null };
+});
 
-export const metadata: Metadata = {
-  title: "Kalend | Agenda e gestão para seu negócio",
-  description: "Conheça o Kalend, consulte os planos disponíveis e comece seu teste grátis sem cartão de crédito.",
-  alternates: devBuild ? undefined : { canonical: "https://kalend.tech/lp" },
-  robots: devBuild ? { index: false, follow: false } : { index: true, follow: true },
-  openGraph: {
-    title: "Kalend | Organize seu negócio com mais clareza",
-    description: "Conheça a plataforma Kalend e os planos disponíveis para sua empresa.",
-    type: "website",
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { visible, content } = await getSales();
+  const { seoTitle: title, seoDescription: description } = content ?? salesDefaults;
+  return {
+    title, description,
+    alternates: devBuild || !visible ? undefined : { canonical: "https://kalend.tech/lp" },
+    robots: devBuild || !visible ? { index: false, follow: false } : { index: true, follow: true },
+    openGraph: { title, description, type: "website" },
+  };
+}
 
-export default function LandingRoute() {
-  return <LandingPage />;
+export default async function LandingRoute() {
+  const { visible, content } = await getSales();
+  if (!visible) notFound();
+  return <LandingPage content={content} />;
 }

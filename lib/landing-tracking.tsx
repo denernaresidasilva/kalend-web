@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { API_URL } from "./api";
 
 type MarketingEvent = "lp_view" | "hero_cta_click" | "pricing_view" | "plan_selected" | "trial_modal_open" | "trial_signup_started" | "trial_signup_submitted" | "trial_signup_success" | "trial_signup_error" | "onboarding_started";
 type EventPayload = { plan_id?: string; signup_id?: string };
@@ -78,6 +79,15 @@ export function getCampaignAttribution(): Record<string, string> {
   } catch { return {}; }
 }
 
+export function trackSalesEvent(kind: "VISIT" | "BUY_CLICK" | "TRIAL_CLICK" | "SIGNUP_STARTED", correlationId?: string, id?: string) {
+  if (!API_URL || !consented()) return;
+  void fetch(`${API_URL}/public/system-pages/events`, {
+    method: "POST", credentials: "omit", keepalive: true,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ kind, id: id ?? crypto.randomUUID(), correlationId, consented: true }),
+  }).catch(() => undefined);
+}
+
 export function trackMarketingEvent(name: MarketingEvent, payload: EventPayload = {}) {
   if (typeof window === "undefined" || !consented()) return;
   loadConfiguredTags();
@@ -101,17 +111,31 @@ export function trackMarketingEvent(name: MarketingEvent, payload: EventPayload 
 
 export function MarketingConsent() {
   const [dismissed, setDismissed] = useState(false);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener("kalend:open-measurement-preferences", show);
+    return () => window.removeEventListener("kalend:open-measurement-preferences", show);
+  }, []);
   const visible = useSyncExternalStore(subscribeConsent, () => !consented(), () => false);
   function save(value: "accepted" | "declined") {
+    const wasConsented = consented();
     try { localStorage.setItem(CONSENT_KEY, value); } catch { /* persist consent only when available */ }
     window.dispatchEvent(new Event("kalend:marketing-consent"));
     setDismissed(true);
+    setOpen(false);
+    if (value === "declined") {
+      try { sessionStorage.removeItem(ATTRIBUTION_KEY); } catch { /* storage unavailable */ }
+      // Reload when revoking consent so previously loaded tags leave the running page.
+      if (wasConsented && !consented()) window.location.reload();
+    }
     if (value === "accepted") {
       loadConfiguredTags();
       rememberAttribution();
       trackMarketingEvent("lp_view");
+      window.dispatchEvent(new Event("kalend:sales-consent"));
     }
   }
-  if (!visible || dismissed) return null;
+  if (!open && (!visible || dismissed)) return null;
   return <aside className="lp-consent-banner" aria-label="Preferências de privacidade"><div><b>Privacidade e medição</b><p>Com sua autorização, usamos cookies e identificadores para medir campanhas e melhorar a divulgação. Não enviamos senha, e-mail ou telefone para analytics.</p></div><div><button type="button" onClick={()=>save("declined")}>Agora não</button><button type="button" onClick={()=>save("accepted")}>Aceitar medição</button></div></aside>;
 }

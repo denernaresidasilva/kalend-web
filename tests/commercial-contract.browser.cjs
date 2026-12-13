@@ -31,12 +31,13 @@ async function waitUrl(url) { for(let i=0;i<120;i++){ try { const response = awa
  window.fetch=async(input,init)=>{
  const path=new URL(typeof input==='string'?input:input.url,location.origin).pathname;
  if(path.startsWith('/notifications'))return new Response(JSON.stringify({items:[],unreadCount:0,companyId:profile.selectedCompanyId,serverNow:'2026-10-01T12:00:00Z'}),{status:200,headers:{'Content-Type':'application/json'}});
- if(!['/auth/me','/auth/tenant','/billing/regularization','/plans/public','/communication/push/public-config'].includes(path))return realFetch(input,init);
+ if(!['/auth/me','/auth/tenant','/billing/regularization','/plans/public','/public/system-pages/sales','/communication/push/public-config'].includes(path))return realFetch(input,init);
  window.__calls.push(path);
  let data;
  if(path==='/auth/me')data=profile;
  if(path==='/auth/tenant'){profile.selectedCompanyId=JSON.parse(init.body).companyId;data=profile;}
  if(path==='/plans/public')data=[plan];
+ if(path==='/public/system-pages/sales')data={visible:true,content:null};
  if(path==='/communication/push/public-config')data={available:false,publicKey:null};
  if(path==='/billing/regularization'){
  if(window.__failure)return new Response('{}',{status:503});
@@ -98,7 +99,11 @@ async function waitUrl(url) { for(let i=0;i<120;i++){ try { const response = awa
  await evaluate("sessionStorage.clear(); const s=document.querySelector('select');s.value='company1';s.dispatchEvent(new Event('change',{bubbles:true}))");await pause();
  // The existing selector confirms selection with its button.
  if(await evaluate("!![...document.querySelectorAll('button')].find(b=>b.innerText==='Continuar')"))await evaluate("[...document.querySelectorAll('button')].find(b=>b.innerText==='Continuar').click()");
- await pause();assert.equal(await evaluate("!!document.querySelector('.k-trial-notice')"),false);assert.ok(await evaluate("window.__calls.filter(x=>x==='/billing/regularization').length>=2"));
+ for (let i=0; i<40; i++) {
+  if (await evaluate("!document.querySelector('.k-trial-notice') && window.__calls.filter(x=>x==='/billing/regularization').length>=2")) break;
+  await sleep(100);
+ }
+ assert.equal(await evaluate("!!document.querySelector('.k-trial-notice')"),false);assert.ok(await evaluate("window.__calls.filter(x=>x==='/billing/regularization').length>=2"));
  assert.deepEqual(errors,[]);
  fs.writeFileSync('/tmp/phase42-commercial-browser.json',JSON.stringify({fixtureOnly:true,results,errors},null,2));
  console.log('Commercial browser scenarios passed; popup validated at all nine widths.');
