@@ -26,6 +26,9 @@ async function waitUrl(url) { for(let i=0;i<120;i++){ try { const response = awa
  const company={id:'fixture-company',name:'Empresa de validação responsiva',slug:'validacao',status:'ACTIVE',isActive:true};
  const profile={user:{id:'fixture-user',name:'Usuário de validação',email:'fixture@example.invalid',isSuperAdmin:true},systemRole:'SUPER_ADMIN',memberships:[],selectedCompanyId:null,session:{expiresAt:'2030-01-01',refreshExpiresAt:'2030-01-02'}};
  ${owner ? "profile.systemRole='USER';profile.user.isSuperAdmin=false;profile.memberships=[{id:'membership',role:'OWNER',company}];profile.selectedCompanyId=company.id;" : ''}
+ let sitePage=null;
+ const siteRoute={key:'sales',name:'Página de vendas',type:'Comercial',url:'/lp',editable:true,status:'PUBLISHED',updatedAt:null,publishedAt:null};
+ window.confirm=()=>true;
  const gatewayNames=['MERCADO_PAGO','STRIPE','PAGBANK','ASAAS'];
  const gateways=gatewayNames.map(gateway=>({gateway,provider:gateway,enabled:false,environment:'SANDBOX',configured:false,status:'NOT_CONFIGURED',publicId:null,capabilities:{checkout:false,recurring:false,nativeIdempotency:false,cancelAtPeriodEnd:false,webhookManagement:false},recurringConfigured:false,webhookUrl:null,webhookStatus:'NOT_CONFIGURED',webhookConfigured:false,lastValidatedAt:null,adapterAvailable:false,webhookPath:'/webhooks/'+gateway.toLowerCase().replaceAll('_','-')}));
  const subscription={id:'fixture-subscription',status:'TRIALING',company,plan:p,createdAt:'2026-10-01T00:00:00Z',updatedAt:'2026-10-01T00:00:00Z',trialEndsAt:'2026-10-08T00:00:00Z',currentPeriodStart:null,currentPeriodEnd:null,lastPayment:null,billingInterval:'MONTHLY',gateway:'MANUAL',environment:null,payments:[],trialStartedAt:'2026-10-01T00:00:00Z',graceEndsAt:null,canceledAt:null,cancellationRequestedAt:null,cancelAtPeriodEnd:false};
@@ -33,6 +36,23 @@ async function waitUrl(url) { for(let i=0;i<120;i++){ try { const response = awa
  const summary={generatedAt:'2026-10-01T12:00:00Z',period:{from:'2026-10-01T00:00:00Z',to:'2026-10-31T23:59:59Z',timezone:'UTC'},companies:{total:1,active:1,trial:0,suspended:0,canceled:0,inactive:0,new:1},users:{total:1},subscriptions:{total:1,active:0,trialing:1,pastDue:0,canceled:0,expired:0},payments:{total:0,approved:0,pending:0,failed:0,canceled:0,refunded:0,revenueCents:0,monthlyRevenueCents:0},recentEvents:[event]};
  window.fetch=async(input,init={})=>{const url=new URL(typeof input==='string'?input:input.url,location.href);if(url.hostname!=='api.kalend.invalid')return realFetch(input,init);let data=[];const path=url.pathname;
  if(path==='/auth/me')data=profile;
+ else if(path==='/system-pages')data=[siteRoute];
+ else if(path==='/system-pages/sales'){
+  if(init.method==='PUT'){
+    const {content}=JSON.parse(init.body);
+    sitePage={id:'page-fixture',draft:content,version:1,visible:true,published:null,revisions:[]};
+  }
+  data={page:sitePage};
+ }
+ else if(path==='/system-pages/sales/versions'){
+   sitePage.version=2;sitePage.published=sitePage.draft;
+   sitePage.revisions=[{id:'published',number:2,actorId:'fixture-admin',createdAt:'2026-10-01T12:00:00Z'}];data=sitePage;
+ }
+ else if(path==='/system-pages/offers')data=[];
+ else if(path==='/system-pages/funnel')data={events:[],startedWithoutCompletionAfter24h:0};
+ else if(path==='/system-pages/logs')data={entries:[{id:'log',kind:'CHECKOUT_ERROR',correlationId:'fixture-correlation',environment:'SANDBOX',createdAt:'2026-10-01T12:00:00Z'}],nextCursor:null};
+ else if(path==='/administrative-audit')data={entries:[]};
+ else if(path==='/public/system-pages/sales')data={visible:true,content:null};
  else if(path==='/dashboard/summary')data=summary;
  else if(path==='/plans/public'||path==='/plans')data=[p,{...p,id:'monthly-fixture',name:'Plano mensal',isFeatured:false,badge:null,yearlyPriceCents:null}];
  else if(path.startsWith('/plans/'))data=p;
@@ -50,7 +70,7 @@ async function waitUrl(url) { for(let i=0;i<120;i++){ try { const response = awa
  return new Response(JSON.stringify(data),{status:200,headers:{'Content-Type':'application/json'}});};`;
  await call('Page.addScriptToEvaluateOnNewDocument',{source:fixture});
  const widths=[360,375,390,414,768,1024,1280,1440,1920];
- const routes=owner ? ['/conta/planos','/conta/regularizar','/conta'] : ['/','/super-admin','/planos','/super-admin/empresas','/super-admin/empresas/nova','/super-admin/usuarios','/super-admin/planos','/super-admin/planos/novo','/super-admin/planos/fixture-plan','/super-admin/assinaturas','/super-admin/assinaturas/fixture-subscription','/super-admin/financeiro','/super-admin/webhooks','/super-admin/webhooks/fixture-event','/super-admin/configuracoes','/super-admin/configuracoes/pagamentos','/super-admin/configuracoes/pagamentos/PAGBANK','/super-admin/comunicacao'];
+ const routes=owner ? ['/conta/planos','/conta/regularizar','/conta'] : ['/','/super-admin','/planos','/super-admin/empresas','/super-admin/empresas/nova','/super-admin/paginas','/super-admin/logs','/super-admin/usuarios','/super-admin/planos','/super-admin/planos/novo','/super-admin/planos/fixture-plan','/super-admin/assinaturas','/super-admin/assinaturas/fixture-subscription','/super-admin/financeiro','/super-admin/webhooks','/super-admin/webhooks/fixture-event','/super-admin/configuracoes','/super-admin/configuracoes/pagamentos','/super-admin/configuracoes/pagamentos/PAGBANK','/super-admin/comunicacao'];
  const results=[];
  for(const route of routes){
   await call('Page.navigate',{url:'http://127.0.0.1:3100'+route});
@@ -85,6 +105,24 @@ async function waitUrl(url) { for(let i=0;i<120;i++){ try { const response = awa
  assert.equal(await evaluate("document.querySelector('.k-admin-header a[aria-label=\"Minha conta\"]').getAttribute('href')"),'/conta');
  assert.equal(await evaluate("document.querySelector('.k-admin-header a[aria-label=\"Nova empresa\"]').textContent"),'');
  assert.equal(await evaluate("['Atualizar métricas','Atualizado em','Período mensal','Acompanhe os dados e a operação'].some(t=>document.body.innerText.includes(t))"),false);
+ await call('Page.navigate',{url:'http://127.0.0.1:3100/super-admin/paginas'});
+ const button = label => "[...document.querySelectorAll('main button')].find(b=>b.textContent.trim()===" + JSON.stringify(label) + ")";
+ async function waitFor(expression){for(let i=0;i<80;i++){if(await evaluate(expression))return;await sleep(100);}throw Error('Browser assertion timed out: '+expression);}
+ await waitFor('!!'+button('Editar'));
+ await evaluate(button('Editar')+'.click()');
+ await waitFor('!!'+button('Pré-visualizar rascunho'));
+ await evaluate(button('Pré-visualizar rascunho')+'.click()');
+ await waitFor('!!'+button('Mobile'));
+ await evaluate(button('Mobile')+'.click()');
+ await waitFor("!!document.querySelector('.k-sales-preview-mobile')");
+ assert.ok(await evaluate("document.querySelector('.k-sales-preview-mobile').getBoundingClientRect().width <= 390"));
+ await evaluate(button('Salvar rascunho')+'.click()');
+ await waitFor("document.body.innerText.includes('Rascunho salvo.')");
+ await evaluate(button('Publicar rascunho salvo')+'.click()');
+ await waitFor("document.body.innerText.includes('Versão 2')");
+ await call('Page.navigate',{url:'http://127.0.0.1:3100/super-admin/logs'});
+ await waitFor("document.body.innerText.includes('Checkout com resultado incerto')");
+
  const shot=await call('Page.captureScreenshot',{format:'png'});fs.writeFileSync('/tmp/kalend-phase43-dashboard-390.png',Buffer.from(shot.data,'base64'));
  await call('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});await sleep(100);
  const desktop=await call('Page.captureScreenshot',{format:'png'});fs.writeFileSync('/tmp/kalend-phase43-dashboard-1440.png',Buffer.from(desktop.data,'base64'));

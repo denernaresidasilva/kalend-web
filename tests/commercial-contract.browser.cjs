@@ -22,6 +22,11 @@ async function waitUrl(url) { for(let i=0;i<120;i++){ try { const response = awa
  await call('Page.enable');await call('Runtime.enable');await call('Page.bringToFront');await call('Emulation.setFocusEmulationEnabled',{enabled:true});
  const fixture = `
  const realFetch=window.fetch.bind(window); window.__calls=[];
+ // This single-tab fixture checks the selection transition in the UI.
+ // The API client suites cover cross-tab lock ordering independently.
+ Object.defineProperty(navigator, 'locks', { configurable:true, value:{ request:async (name, options, callback) =>
+  (typeof options==='function'?options:callback)({name})
+ } });
  const query=new URLSearchParams(location.search);
  const role=query.get('role')||'OWNER'; const count=Number(query.get('companies')??1);
  const company=id=>({id,name:'Empresa '+id,slug:id,status:'ACTIVE',isActive:true});
@@ -95,15 +100,17 @@ async function waitUrl(url) { for(let i=0;i<120;i++){ try { const response = awa
  await navigate('?companies=0');assert.equal(await evaluate('document.querySelectorAll("select").length'),0);assert.equal(await evaluate("window.__calls.filter(x=>x==='/billing/regularization').length"),0);
  await navigate('?companies=1&unselected&days=10');await pause();assert.equal(await evaluate("window.__calls.filter(x=>x==='/auth/tenant').length"),0);
  await navigate('?companies=2&days=3');
- assert.equal(await evaluate("document.querySelectorAll('.company-selector select,select[aria-label]').length > 0 || !!document.querySelector('select')"),true);
- await evaluate("sessionStorage.clear(); const s=document.querySelector('select');s.value='company1';s.dispatchEvent(new Event('change',{bubbles:true}))");await pause();
- // The existing selector confirms selection with its button.
- if(await evaluate("!![...document.querySelectorAll('button')].find(b=>b.innerText==='Continuar')"))await evaluate("[...document.querySelectorAll('button')].find(b=>b.innerText==='Continuar').click()");
+ const tenantSection = "document.querySelector('section[aria-label=\"Selecionar empresa\"]')";
+ assert.equal(await evaluate(`!!${tenantSection}?.querySelector('select')`),true);
+ await evaluate(`sessionStorage.clear(); const s=${tenantSection}.querySelector('select');s.value='company1';s.dispatchEvent(new Event('change',{bubbles:true}))`);
+ for(let i=0;i<30;i++){if(await evaluate(`!${tenantSection}.querySelector('button').disabled`))break;await sleep(100);}
+ assert.equal(await evaluate(`${tenantSection}.querySelector('button').disabled`),false);
+ await evaluate(`${tenantSection}.querySelector('button').click()`);
  for (let i=0; i<40; i++) {
   if (await evaluate("!document.querySelector('.k-trial-notice') && window.__calls.filter(x=>x==='/billing/regularization').length>=2")) break;
   await sleep(100);
  }
- assert.equal(await evaluate("!!document.querySelector('.k-trial-notice')"),false);assert.ok(await evaluate("window.__calls.filter(x=>x==='/billing/regularization').length>=2"));
+ assert.equal(await evaluate("!!document.querySelector('.k-trial-notice')"),false, await evaluate("JSON.stringify({calls:window.__calls,text:document.body.innerText})"));assert.ok(await evaluate("window.__calls.filter(x=>x==='/billing/regularization').length>=2"));
  assert.deepEqual(errors,[]);
  fs.writeFileSync('/tmp/phase42-commercial-browser.json',JSON.stringify({fixtureOnly:true,results,errors},null,2));
  console.log('Commercial browser scenarios passed; popup validated at all nine widths.');

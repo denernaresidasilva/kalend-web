@@ -73,10 +73,10 @@ export function RegularizationPanel({ companyId, state, recovery = false, plansO
     if (!canManage || operation.current || !checkoutPlan || !provider?.capabilities.checkout || data?.pendingCheckout || !checkoutPriceAvailable) return;
     if (checkoutRecurring && !provider.capabilities.recurring) return;
     operation.current = true; setBusy(true); setError(""); setMessage("");
-    const signature = JSON.stringify([companyId, checkoutPlan, checkoutInterval, checkoutGateway, checkoutRecurring, provider.environment, quote?.amountCents]);
+    const signature = JSON.stringify([companyId, checkoutPlan, checkoutInterval, checkoutGateway, checkoutRecurring, provider.environment, selectedPrice]);
     if (attempt.current?.signature !== signature) attempt.current = { signature, key: crypto.randomUUID() };
     try {
-      await tenantApi(companyId, "/billing/checkout", { method: "POST", ...jsonBody({ planId: checkoutPlan, billingInterval: checkoutInterval, gateway: checkoutGateway, idempotencyKey: attempt.current.key, recurring: checkoutRecurring, ...(quote ? { expectedAmountCents: quote.amountCents } : {}), ...(checkoutGateway === "ASAAS" ? { taxId: taxId.replace(/\D/g, "") } : {}) }) });
+      await tenantApi(companyId, "/billing/checkout", { method: "POST", ...jsonBody({ planId: checkoutPlan, billingInterval: checkoutInterval, gateway: checkoutGateway, idempotencyKey: attempt.current.key, recurring: checkoutRecurring, expectedAmountCents: selectedPrice, ...(checkoutGateway === "ASAAS" ? { taxId: taxId.replace(/\D/g, "") } : {}) }) });
       setMessage("Solicitação de checkout recebida. Confira o pagamento pendente abaixo.");
       await load();
     } catch (err) {

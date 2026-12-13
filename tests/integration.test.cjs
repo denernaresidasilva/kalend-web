@@ -325,7 +325,7 @@ test('plans-only regularization view hides subscription management while preserv
   assert.match(account, /Cancelar assinatura imediatamente/);
 });
 
-test('expired Premium trial allows explicit Pro checkout; no amount, company, status or inherited trial plan is sent', async () => {
+test('expired Premium trial submits only the requested Pro checkout terms and displayed price', async () => {
   const calls = []; let data = regularizationFixture();
   const h = harness('components/regularization-panel.tsx', 'RegularizationPanel', { '@/lib/api': { jsonBody: value => ({ body: JSON.stringify(value) }), tenantApi: async (company, path, init) => {
     calls.push({ company, path, init });
@@ -346,7 +346,7 @@ test('expired Premium trial allows explicit Pro checkout; no amount, company, st
   assert.equal(nodes(renderedCatalog, n => n.type === 'input' && n.props.name === 'billing-interval').length, 1);
   await nodes(tree, n => n.type === 'form')[0].props.onSubmit({ preventDefault() {} });
   const checkout = calls.find(c => c.path === '/billing/checkout');
-  assert.deepEqual(JSON.parse(checkout.init.body), { planId: 'pro', billingInterval: 'MONTHLY', gateway: 'STRIPE', idempotencyKey: 'operation-id', recurring: false });
+  assert.deepEqual(JSON.parse(checkout.init.body), { planId: 'pro', billingInterval: 'MONTHLY', gateway: 'STRIPE', idempotencyKey: 'operation-id', recurring: false, expectedAmountCents: 12900 });
   assert.match(textOf(h.render(props)), /Continuar pagamento/);
   assert.equal(nodes(h.render(props), n => n.type === 'form').length, 0);
 });
@@ -591,6 +591,25 @@ test('contract recovery sends the displayed amount and locks the original plan a
     planId: 'retired-plan', billingInterval: 'MONTHLY', gateway: 'STRIPE',
     idempotencyKey: 'operation-id', recurring: false, expectedAmountCents: 7900,
   });
+});
+
+test('checkout after public signup sends the currently displayed catalog amount', async () => {
+  const state = { ...regularizationFixture(), recommendedPlanId: 'premium', subscription: null };
+  const calls = [];
+  const h = harness('components/regularization-panel.tsx', 'RegularizationPanel', {
+    '@/lib/api': {
+      jsonBody: value => ({ body: JSON.stringify(value) }),
+      tenantApi: async (_company, path, init) => { calls.push({ path, init }); return state; },
+    },
+  });
+  const props = { companyId: 'company', state };
+  let tree = h.render(props);
+  nodes(tree, node => node.type === 'select')[0].props.onChange({ target: { value: 'STRIPE' } });
+  tree = h.render(props);
+  await nodes(tree, node => node.type === 'form')[0].props.onSubmit({ preventDefault() {} });
+  const checkout = JSON.parse(calls.find(call => call.path === '/billing/checkout').init.body);
+  assert.equal(checkout.planId, 'premium');
+  assert.equal(checkout.expectedAmountCents, state.plans[0].monthlyPriceCents);
 });
 
 test('branch staff can see the subscription but cannot open commercial actions', () => {
