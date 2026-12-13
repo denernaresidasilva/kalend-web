@@ -4131,3 +4131,20 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .evolution-qr img { width: 280px; height: 280px; max-width: 100%; background: #fff; padding: 12px; border-radius: 12px; }
 .evolution-pairing { text-align: center; padding: 24px; border: 1px solid var(--k-border); border-radius: 12px; }
 .evolution-pairing strong { font-size: 2rem; letter-spacing: .2em; overflow-wrap: anywhere; }
+
+.k-system-pages { display: grid; gap: 1rem; min-width: 0; }
+.k-system-pages .commercial-panel { display: grid; gap: 1rem; }
+.k-system-pages table { width: 100%; text-align: left; }
+.k-system-pages th, .k-system-pages td { padding: .75rem; vertical-align: top; }
+.k-system-form { display: grid; gap: .9rem; }
+.k-system-form label, .k-system-filters label { display: grid; gap: .35rem; }
+.k-system-form fieldset { display: grid; gap: .75rem; padding: .85rem; }
+.k-system-form fieldset label:has(input[type="checkbox"]) { display: flex; align-items: center; gap: .5rem; }
+.k-system-card-editor { display: grid; gap: .5rem; border-block-end: 1px solid currentColor; padding-block-end: .75rem; }
+.k-sales-preview { container-type: inline-size; overflow: hidden; margin: 1rem auto; max-width: 100%; }
+.k-sales-preview-mobile { width: 390px; }
+.k-sales-preview-desktop { width: 100%; }
+.k-sales-preview-inner { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; padding: clamp(1rem, 4vw, 3rem); }
+@container (max-width: 520px) { .k-sales-preview-inner { grid-template-columns: minmax(0, 1fr); } }
+.lp-sales-media { margin: 0; }
+.lp-sales-media img, .lp-sales-media video { display: block; width: 100%; height: auto; border-radius: 1rem; }
