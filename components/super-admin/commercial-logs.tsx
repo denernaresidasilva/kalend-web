@@ -17,6 +17,7 @@ const modules = {
   PAGES: "Páginas do Sistema",
   OFFERS: "Ofertas de teste",
   COMMUNICATION: "Comunicação",
+  AI: "Secretária IA",
 } as const;
 type Filters = { correlationId: string; companyId: string; module: keyof typeof modules; errors: boolean };
 const emptyFilters: Filters = { correlationId: "", companyId: "", module: "ALL", errors: false };
@@ -28,10 +29,12 @@ export function CommercialLogs({ initialCorrelation }: { initialCorrelation: str
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [events, setEvents] = useState<Event[]>([]);
   const [audit, setAudit] = useState<Audit[]>([]);
+  const [assistant, setAssistant] = useState<Event[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const showEvents = ["ALL", "ACQUISITION", "BILLING"].includes(filters.module);
-  const showAudit = !filters.errors && filters.module !== "ACQUISITION";
+  const showAudit = !filters.errors && !["ACQUISITION", "AI"].includes(filters.module);
+  const showAssistant = filters.module === "AI";
   useEffect(() => {
     const controller = new AbortController();
     const params = new URLSearchParams();
@@ -48,16 +51,18 @@ export function CommercialLogs({ initialCorrelation }: { initialCorrelation: str
       void Promise.all([
         showEvents ? api<{ entries: Event[]; nextCursor: string | null }>(`/system-pages/logs?${params}`, { signal: controller.signal }) : { entries: [], nextCursor: null },
         showAudit ? api<{ entries: Audit[] }>(`/administrative-audit?${auditQuery}`, { signal: controller.signal }) : { entries: [] },
-      ]).then(([rows, administrative]) => {
+        showAssistant ? api<{ entries: Event[] }>(`/assistant-admin/events?${params}`, { signal: controller.signal }) : { entries: [] },
+      ]).then(([rows, administrative, ai]) => {
         if (controller.signal.aborted) return;
         setEvents(rows.entries);
         setNextCursor(rows.nextCursor);
         setAudit(administrative.entries);
+        setAssistant(ai.entries);
       }).catch((err: Error) => { if (!controller.signal.aborted) setError(err.message); })
         .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     }, 0);
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [filters, cursor, showEvents, showAudit]);
+  }, [filters, cursor, showEvents, showAudit, showAssistant]);
 
   function applyFilters(next: Filters) {
     setLoading(true);
@@ -70,6 +75,7 @@ export function CommercialLogs({ initialCorrelation }: { initialCorrelation: str
     downloadCsv("kalend-central-de-logs.csv", [
       ["Origem", "Evento", "Data (UTC)", "Ambiente", "ID da empresa", "ID de correlação"],
       ...events.map(row => ["Funil", row.kind, row.createdAt, row.environment, row.companyId, row.correlationId]),
+      ...assistant.map(row => ["Secretária IA", row.kind, row.createdAt, "", row.companyId, row.correlationId]),
       ...audit.map(row => ["Auditoria", `${row.entityType} · ${row.action}`, row.createdAt, "", row.companyId, ""]),
     ]);
   }
@@ -92,10 +98,16 @@ export function CommercialLogs({ initialCorrelation }: { initialCorrelation: str
     </form>
     {error && <p role="alert">{error}</p>}
     {loading ? <p role="status">Carregando logs…</p> : !error && <>
-      {events.length + audit.length > 0 && <div className="k-actions"><Button variant="secondary" onClick={exportPage}>Exportar resultados exibidos (CSV)</Button></div>}
+      {events.length + audit.length + assistant.length > 0 && <div className="k-actions"><Button variant="secondary" onClick={exportPage}>Exportar resultados exibidos (CSV)</Button></div>}
       {showEvents && <section className="commercial-panel"><h2>Eventos comerciais ({events.length})</h2>
         {events.length ? <div className="k-table-scroll" role="region" aria-label="Eventos comerciais" tabIndex={0}><table><thead><tr><th>Evento</th><th>Data</th><th>Ambiente</th><th>Empresa</th><th>Correlação</th></tr></thead><tbody>{events.map(row =>
           <tr key={row.id}><td>{eventLabels[row.kind] ?? row.kind}</td><td>{new Date(row.createdAt).toLocaleString("pt-BR")}</td><td>{row.environment ?? "—"}</td><td>{row.companyId ?? "—"}</td><td><button type="button" onClick={() => applyFilters({ ...filters, correlationId: row.correlationId })}>{row.correlationId}</button></td></tr>)}</tbody></table></div> : <p>Nenhum evento comercial encontrado.</p>}<div className="k-actions">{cursor && <Button variant="secondary" onClick={() => { setLoading(true); setCursor(null); }}>Eventos recentes</Button>}{nextCursor && <Button variant="secondary" onClick={() => { setLoading(true); setCursor(nextCursor); }}>Próxima página</Button>}</div>
+      </section>}
+      {showAssistant && <section className="commercial-panel"><h2>Secretária IA ({assistant.length})</h2>
+        {assistant.length ? <div className="k-table-scroll"><table><thead><tr><th>Evento</th><th>Data</th><th>Empresa</th><th>Correlação</th></tr></thead><tbody>
+          {assistant.map(row => <tr key={row.id}><td>{row.kind}</td><td>{new Date(row.createdAt).toLocaleString("pt-BR")}</td>
+            <td>{row.companyId ?? "—"}</td><td><button type="button" onClick={() => applyFilters({ ...filters, correlationId: row.correlationId })}>{row.correlationId}</button></td></tr>)}
+        </tbody></table></div> : <p>Nenhum evento da Secretária IA encontrado.</p>}
       </section>}
       {showAudit && <section className="commercial-panel"><h2>Auditoria administrativa ({audit.length})</h2>
         {audit.length ? <ul>{audit.map(row => <li key={row.id}>{row.action} · {row.entityType} · {new Date(row.createdAt).toLocaleString("pt-BR")} · Administrador {row.actorId}{row.companyId && ` · Empresa ${row.companyId}`}</li>)}</ul> : <p>Nenhuma alteração administrativa encontrada.</p>}

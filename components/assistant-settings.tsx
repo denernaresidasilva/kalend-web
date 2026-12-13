@@ -16,7 +16,6 @@ type Config = {
   maxMessagesPerDay: number;
   maxInputTokens: number;
   maxOutputTokens: number;
-  maxEstimatedCostCents: number;
   historyEnabled: boolean;
   retentionDays: number;
 };
@@ -25,6 +24,7 @@ type Settings = {
   provider: { id: string; configured: boolean; status: string };
   entitled: boolean;
   remoteHomologated: boolean;
+  channelStatus?: "ACTIVE" | "DISABLED" | "DISCONNECTED" | "PENDING_CONFIGURATION" | "LIMIT_REACHED";
 };
 type Dashboard = {
   conversationsStarted: number | null;
@@ -39,8 +39,7 @@ type Dashboard = {
     _sum: {
       inputTokens: number | null;
       outputTokens: number | null;
-      estimatedCostCents: number | null;
-      reservedCents: number | null;
+      cachedInputTokens?: number | null;
     };
   }>;
 };
@@ -116,7 +115,11 @@ export function AssistantSettings({
       {data && (
         <>
           <Card>
-            <h2>Assistente no WhatsApp</h2>
+            <h2>Atendimento automático</h2>
+            {data.channelStatus && <p role="status">{{
+              ACTIVE: "Ativa", DISABLED: "Desativada", DISCONNECTED: "Desconectada",
+              PENDING_CONFIGURATION: "Configuração pendente", LIMIT_REACHED: "Limite esgotado",
+            }[data.channelStatus]}</p>}
             <p>
               {data.provider.configured
                 ? "Provedor configurado; homologação externa necessária."
@@ -173,9 +176,6 @@ export function AssistantSettings({
                           maxMessagesPerDay: Number(f.get("messages")),
                           maxInputTokens: Number(f.get("input")),
                           maxOutputTokens: Number(f.get("output")),
-                          maxEstimatedCostCents: Math.round(
-                            Number(f.get("cost")) * 100,
-                          ),
                           historyEnabled: f.get("history") === "on",
                           retentionDays: Number(f.get("retention")),
                         }),
@@ -329,20 +329,6 @@ export function AssistantSettings({
                   />
                 </label>
                 <label>
-                  Limite mensal estimado (R$)
-                  <input
-                    name="cost"
-                    type="number"
-                    min={0.01}
-                    max={10000}
-                    step={0.01}
-                    required
-                    defaultValue={
-                      (settings?.maxEstimatedCostCents ?? 1000) / 100
-                    }
-                  />
-                </label>
-                <label>
                   Retenção do histórico autorizado (dias)
                   <input
                     name="retention"
@@ -393,9 +379,7 @@ export function AssistantSettings({
               geradas: {dash?.requestsGenerated ?? "Não disponível"}
             </p>
             <p>
-              Métricas de conversas e atribuição aguardam a integração.
-              Verificação de ferramentas não representa conversa com IA ou
-              mensagem enviada. Custo não informado não representa custo zero.
+              As verificações de ferramentas são registradas separadamente das conversas no WhatsApp.
             </p>
             {data.entitled && (
               <button
@@ -420,14 +404,7 @@ export function AssistantSettings({
                 {u.provider === "TOOL_PROBE"
                   ? "Verificação local de ferramenta"
                   : u.provider}{" "}
-                · {u.tool} · {u.status} · {u._count} registro(s) · custo
-                estimado{" "}
-                {u._sum.estimatedCostCents === null
-                  ? "não mensurado"
-                  : new Intl.NumberFormat("pt-BR", {
-                      style: "currency",
-                      currency: "BRL",
-                    }).format((u._sum.estimatedCostCents ?? 0) / 100)}
+                · {u.tool} · {u.status} · {u._count} registro(s) · {u._sum.inputTokens ?? 0} tokens de entrada · {u._sum.outputTokens ?? 0} de saída
               </p>
             ))}
           </Card>

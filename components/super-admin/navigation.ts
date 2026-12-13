@@ -3,7 +3,7 @@ import { Building2, LayoutDashboard, Users, CreditCard, WalletCards, CircleDolla
 export const navigation = [
   { label: "SISTEMA", items: [{ label: "Visão geral", href: "/super-admin", icon: LayoutDashboard }, { label: "Empresas", href: "/super-admin/empresas", icon: Building2 }, { label: "Usuários", href: "/super-admin/usuarios", icon: Users }, { label: "Central de Logs", href: "/super-admin/logs", icon: ListTree }] },
   { label: "NEGÓCIO", items: [{ label: "Páginas do Sistema", href: "/super-admin/paginas", icon: Files }, { label: "Planos", href: "/super-admin/planos", icon: CreditCard }, { label: "Assinaturas", href: "/super-admin/assinaturas", icon: WalletCards }, { label: "Financeiro", href: "/super-admin/financeiro", icon: CircleDollarSign }] },
-  { label: "COMUNICAÇÃO", items: [{ label: "Comunicação", href: "/super-admin/comunicacao", icon: MessageSquare }, { label: "Webhooks", href: "/super-admin/webhooks", icon: Webhook }] },
+  { label: "COMUNICAÇÃO", items: [{ label: "Secretária IA", href: "/super-admin/ia", icon: MessageSquare }, { label: "Comunicação", href: "/super-admin/comunicacao", icon: MessageSquare }, { label: "Webhooks", href: "/super-admin/webhooks", icon: Webhook }] },
   { label: "CONFIGURAÇÕES", items: [{ label: "Configurações", href: "/super-admin/configuracoes", icon: Settings }, {label:"Auditoria",href:"/super-admin/auditoria",icon:Settings}] },
 ];
 export function activeDestination(pathname: string, href: string) {
