@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { tenantApi, jsonBody } from "@/lib/api";
 import { Card } from "@/components/ui/card";
+import { AssistantTraining } from "./assistant-training";
 import { Alert } from "@/components/ui/alert";
 type Config = {
   enabled: boolean;
@@ -44,10 +45,10 @@ type Dashboard = {
 };
 export function AssistantSettings({
   companyId,
-  userId, unitId = null,
+  userId, unitId = null, owner = false,
 }: {
   companyId: string;
-  userId: string; unitId?: string|null;
+  userId: string; unitId?: string|null; owner?: boolean;
 }) {
   const [data, setData] = useState<Settings | null>(null),
     [dash, setDash] = useState<Dashboard | null>(null),
@@ -376,6 +377,7 @@ export function AssistantSettings({
               </form>
             </Card>
           )}
+          {data.entitled && <AssistantTraining companyId={companyId} userId={userId} unitId={unitId} owner={owner} />}
           <Card>
             <h2>Uso e verificações</h2>
             <p>
