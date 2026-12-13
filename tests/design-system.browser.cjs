@@ -50,7 +50,10 @@ async function waitUrl(url) { for(let i=0;i<120;i++){ try { const response = awa
  }
  else if(path==='/system-pages/offers')data=[];
  else if(path==='/system-pages/funnel')data={events:[],startedWithoutCompletionAfter24h:0};
- else if(path==='/system-pages/logs')data={entries:[{id:'log',kind:'CHECKOUT_ERROR',correlationId:'fixture-correlation',environment:'SANDBOX',createdAt:'2026-10-01T12:00:00Z'}],nextCursor:null};
+ else if(path==='/system-pages/logs'){
+   window.fixtureLogsQuery=Object.fromEntries(url.searchParams);
+   data={entries:[{id:'log',kind:'CHECKOUT_ERROR',correlationId:'fixture-correlation',environment:'SANDBOX',companyId:'11111111-1111-4111-8111-111111111111',createdAt:'2026-10-01T12:00:00Z',detail:'sensitive-fixture-marker'}],nextCursor:null};
+ }
  else if(path==='/administrative-audit')data={entries:[]};
  else if(path==='/public/system-pages/sales')data={visible:true,content:null};
  else if(path==='/dashboard/summary')data=summary;
@@ -122,6 +125,27 @@ async function waitUrl(url) { for(let i=0;i<120;i++){ try { const response = awa
  await waitFor("document.body.innerText.includes('Versão 2')");
  await call('Page.navigate',{url:'http://127.0.0.1:3100/super-admin/logs'});
  await waitFor("document.body.innerText.includes('Checkout com resultado incerto')");
+ await evaluate(`(()=>{
+   const field=[...document.querySelectorAll('label')].find(label=>label.textContent.startsWith('ID da empresa')).querySelector('input');
+   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(field,'11111111-1111-4111-8111-111111111111');
+   field.dispatchEvent(new Event('input',{bubbles:true}));
+   const module=document.querySelector('main select');
+   module.value='BILLING';
+   module.dispatchEvent(new Event('change',{bubbles:true}));
+ })()`);
+ await evaluate(button('Consultar')+'.click()');
+ await waitFor("window.fixtureLogsQuery?.module==='BILLING' && window.fixtureLogsQuery?.companyId==='11111111-1111-4111-8111-111111111111'");
+ await waitFor('!!'+button('Exportar resultados exibidos (CSV)'));
+ await evaluate(`(()=>{
+   URL.createObjectURL=blob=>{window.fixtureCsv=blob.text();return 'blob:fixture';};
+   URL.revokeObjectURL=()=>{};
+   HTMLAnchorElement.prototype.click=()=>{};
+ })()`);
+ await evaluate(button('Exportar resultados exibidos (CSV)')+'.click()');
+ const csv=await evaluate('window.fixtureCsv');
+ assert.match(csv,/CHECKOUT_ERROR.*11111111-1111-4111-8111-111111111111.*fixture-correlation/);
+ assert.doesNotMatch(csv,/sensitive-fixture-marker/);
+
 
  const shot=await call('Page.captureScreenshot',{format:'png'});fs.writeFileSync('/tmp/kalend-phase43-dashboard-390.png',Buffer.from(shot.data,'base64'));
  await call('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});await sleep(100);
