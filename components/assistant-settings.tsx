@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { tenantApi, jsonBody } from "@/lib/api";
 import { Card } from "@/components/ui/card";
+import { AssistantWhatsAppControls } from "./assistant-whatsapp-controls";
 import { AssistantTraining } from "./assistant-training";
 import { Alert } from "@/components/ui/alert";
 type Config = {
@@ -204,7 +205,7 @@ export function AssistantSettings({
                       type="checkbox"
                       name="enabled"
                       defaultChecked={settings?.enabled ?? false}
-                      disabled={!data.provider.configured}
+                      disabled={!data.provider.configured && !settings?.enabled}
                     />
                     Ativar assistente quando o provedor estiver disponível
                   </label>
@@ -377,7 +378,10 @@ export function AssistantSettings({
               </form>
             </Card>
           )}
-          {data.entitled && <AssistantTraining companyId={companyId} userId={userId} unitId={unitId} owner={owner} />}
+          {data.entitled && <>
+            <AssistantTraining companyId={companyId} userId={userId} unitId={unitId} owner={owner} />
+            <AssistantWhatsAppControls companyId={companyId} userId={userId} unitId={unitId} owner={owner} />
+          </>}
           <Card>
             <h2>Uso e verificações</h2>
             <p>
