@@ -24,6 +24,7 @@ type Membership = {
 };
 
 type User = {
+  accountDeletedAt?: string | null;
   id: string;
   name: string;
   email: string;
@@ -523,10 +524,10 @@ export default function UsuariosPage() {
                           </td>
                           <td>
                             <div className="company-row-actions">
-                              <button type="button" className="company-edit-button" onClick={() => void openEdit(user)} aria-label={`Editar usuário ${user.name}`}>
+                              {user.accountDeletedAt ? <span>Conta excluída</span> : <button type="button" className="company-edit-button" onClick={() => void openEdit(user)} aria-label={`Editar usuário ${user.name}`}>
                                 <Pencil size={15} /><span>Editar</span>
-                              </button>
-                              {!user.isSuperAdmin && <button type="button" className="company-delete-button" onClick={() => { setActionError(""); setDeleteConfirmation(""); setDeleteTarget(user); }} aria-label={`Excluir usuário ${user.name}`} title="Excluir usuário">
+                              </button>}
+                              {!user.isSuperAdmin && !user.accountDeletedAt && <button type="button" className="company-delete-button" onClick={() => { setActionError(""); setDeleteConfirmation(""); setDeleteTarget(user); }} aria-label={`Excluir usuário ${user.name}`} title="Excluir usuário">
                                 <Trash2 size={15} />
                               </button>}
                             </div>
@@ -569,8 +570,8 @@ export default function UsuariosPage() {
       {deleteTarget && (
         <div className="company-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !actionBusy) setDeleteTarget(null); }}>
           <section className="company-modal company-delete-modal user-delete-modal" role="alertdialog" aria-modal="true" aria-labelledby="user-delete-title" aria-describedby="user-delete-warning">
-            <header><div><span>AÇÃO DE DESATIVAÇÃO</span><h2 id="user-delete-title">Excluir usuário</h2></div><button type="button" aria-label="Fechar" disabled={actionBusy} onClick={() => setDeleteTarget(null)}><X size={19} /></button></header>
-            <p id="user-delete-warning">A conta de <strong>{deleteTarget.name}</strong> ({deleteTarget.email}) será desativada. Todas as memberships serão desativadas e as sessões revogadas. O histórico será preservado; esta operação não apaga registros históricos.</p>
+            <header><div><span>EXCLUSÃO DA CONTA</span><h2 id="user-delete-title">Excluir usuário</h2></div><button type="button" aria-label="Fechar" disabled={actionBusy} onClick={() => setDeleteTarget(null)}><X size={19} /></button></header>
+            <p id="user-delete-warning">A conta de <strong>{deleteTarget.name}</strong> ({deleteTarget.email}) será excluída para fins de acesso. Os vínculos serão desativados, as sessões revogadas e o e-mail liberado para um novo cadastro. O histórico será preservado.</p>
             <label>Digite exatamente o e-mail <strong>{deleteTarget.email}</strong> para confirmar<input autoComplete="off" value={deleteConfirmation} onChange={(event) => setDeleteConfirmation(event.target.value)} /></label>
             {actionError && <p className="company-modal-error" role="alert">{actionError}</p>}
             <footer><button type="button" className="company-modal-cancel" disabled={actionBusy} onClick={() => setDeleteTarget(null)}>Cancelar</button><button type="button" className="company-modal-delete" disabled={actionBusy || deleteConfirmation.trim().toLowerCase() !== deleteTarget.email.trim().toLowerCase()} onClick={() => void deleteUser()}>{actionBusy ? <Loader2 size={16} className="plans-spinner" /> : <Trash2 size={16} />}Excluir definitivamente</button></footer>
